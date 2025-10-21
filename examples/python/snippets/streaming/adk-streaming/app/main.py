@@ -1,24 +1,12 @@
-# Copyright 2025 Google LLC
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 import os
 import json
 import base64
 import warnings
+import io
 
 from pathlib import Path
 from dotenv import load_dotenv
+from pydub import AudioSegment
 
 from google.genai.types import (
     Part,
@@ -31,7 +19,7 @@ from google.adk.agents import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig
 from google.genai import types
 
-from langfuse import get_client, observe
+from langfuse import get_client
 from langfuse.media import LangfuseMedia
 
 from fastapi import FastAPI, Request
@@ -44,13 +32,7 @@ from google_search_agent.langfuse import setup_langfuse
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 setup_langfuse()
-# from openinference.instrumentation.google_adk import GoogleADKInstrumentor
-# GoogleADKInstrumentor().instrument()
-#
-# ADK Streaming
-#
 
-# Load Gemini API Key
 load_dotenv()
 
 APP_NAME = "ADK Streaming example"
@@ -81,6 +63,14 @@ async def start_agent_session(user_id, is_audio=False):
     # Create a LiveRequestQueue for this session
     live_request_queue = LiveRequestQueue()
 
+    # 버퍼 초기화
+    audio_buffers[user_id] = {
+        "input": bytearray(),
+        "output": bytearray(),
+        "output_text": "",
+        "input_text": ""
+    }
+
     # Start agent session
     live_events = runner.run_live(
         session=session,
@@ -89,65 +79,91 @@ async def start_agent_session(user_id, is_audio=False):
     )
     return live_events, live_request_queue
 
-from pydub import AudioSegment
-import io
-
-def pcm_to_mp3(pcm_data: bytes) -> bytes:
+def pcm_to_mp3(pcm_data: bytes, is_input: bool = False) -> bytes:
     """PCM을 MP3로 변환"""
+    frame_rate = 16000 if is_input else 24000  # 입력은 48kHz, 출력은 24kHz
+    
     audio = AudioSegment(
         data=pcm_data,
-        sample_width=2,  # 16-bit
-        frame_rate=24000,  # 16kHz (Gemini 기본값)
-        channels=1  # mono
+        sample_width=2,
+        frame_rate=frame_rate,
+        channels=1
     )
     buffer = io.BytesIO()
     audio.export(buffer, format="mp3", bitrate="128k")
     return buffer.getvalue()
 
 # @observe(name="agent_to_client_sse")
-async def agent_to_client_sse(live_events):
+async def agent_to_client_sse(live_events, user_id):
     """Agent to client communication via SSE"""
     langfuse = get_client()
-    audio_buffer = bytearray()  # 오디오 데이터 버퍼
     
     async for event in live_events:
-        # If the turn complete or interrupted, send it
+        input_text = getattr(event, "input_transcription", None)
+        if input_text:
+            print(f"[AGENT TO CLIENT]: input_text: {input_text}")
+            audio_buffers[user_id]["input_text"] += input_text.text
+        
+        output_text = getattr(event, "output_transcription", None)
+        if output_text and hasattr(output_text, "text"):
+            audio_buffers[user_id]["output_text"] += output_text.text
         if event.turn_complete or event.interrupted:
-            # print(f"[AGENT TO CLIENT]: event.tool_call: {event.tool_call}")
             message = {
                 "turn_complete": event.turn_complete,
                 "interrupted": event.interrupted,
             }
             yield f"data: {json.dumps(message)}\n\n"
-            # print(f"[AGENT TO CLIENT]: {message}")
 
+            # 입력 텍스트 전송
+            if user_id in audio_buffers and audio_buffers[user_id]["input_text"]:
+                input_text = audio_buffers[user_id]["input_text"]
+                print(f"[AGENT TO CLIENT]: input_text: {input_text}")
+                with langfuse.start_as_current_span(name="text-input") as span:
+                    # audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
+                    span.update(metadata={
+                        "input_text": input_text,
+                        "size": len(input_text),
+                    })
+                audio_buffers[user_id]["input_text"] = ""
+
+            # 출력 텍스트 전송
+            if user_id in audio_buffers and audio_buffers[user_id]["output_text"]:
+                output_text = audio_buffers[user_id]["output_text"]
+                print(f"[AGENT TO CLIENT]: output_text: {output_text}")
+                with langfuse.start_as_current_span(name="text-output") as span:
+                    span.update(metadata={
+                        "output_text": output_text,
+                        "size": len(output_text),
+                    })
+                audio_buffers[user_id]["output_text"] = ""
+            
             # 버퍼에 오디오가 있으면 먼저 전송
-            if audio_buffer:
-                mp3_data = pcm_to_mp3(bytes(audio_buffer))
+            if user_id in audio_buffers and audio_buffers[user_id]["output"]:
+                output_buffer = audio_buffers[user_id]["output"]
+                mp3_data = pcm_to_mp3(bytes(output_buffer), is_input=False)
                 
                 with langfuse.start_as_current_span(name="audio-output") as span:
                     audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
                     span.update(metadata={
-                        "document": audio_media,
-                        "size_b": len(audio_buffer),
+                        "output_audio": audio_media,
+                        "size": len(output_buffer),
                     })
                 
-                # yield f"data: {json.dumps(audio_message)}\n\n"
-                print(f"[AGENT TO CLIENT]: buffered audio: {len(audio_buffer)} bytes")
-                audio_buffer.clear()
+                print(f"[AGENT TO CLIENT]: output buffered audio: {len(output_buffer)} bytes")
+                output_buffer.clear()
+
+            # 입력 오디오 전송 
+            if user_id in audio_buffers:
+                buffer = audio_buffers[user_id]["input"]
+                mp3_data = pcm_to_mp3(bytes(buffer), is_input=True)
                 
-            # 한 턴 완료 시점에 langfuse span 업데이트
-            with langfuse.start_as_current_span(name="agent-turn") as span:
-                span.update(
-                    usage={
-                        "input": getattr(event.usage_metadata, "prompt_token_count", None) if hasattr(event, "usage_metadata") and event.usage_metadata else None,
-                        "output": getattr(event.usage_metadata, "candidates_token_count", None) if hasattr(event, "usage_metadata") and event.usage_metadata else None,
-                    },
-                    metadata={
-                        "tools": getattr(event, "tool_calls_made", None),
-                        "model": getattr(event, "model_name", None),
-                    }
-                )
+                with langfuse.start_as_current_span(name="audio-input") as span:
+                    audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
+                    span.update(metadata={"input_audio": audio_media, "size": len(buffer)})
+                
+                print(f"[AGENT TO CLIENT]: input buffered audio: {len(buffer)} bytes")
+                buffer.clear()
+
             continue
 
         # Read the Content and its first Part
@@ -170,10 +186,11 @@ async def agent_to_client_sse(live_events):
  
                 yield f"data: {json.dumps(message)}\n\n"
                 print(f"[AGENT TO CLIENT]: audio/pcm: {len(audio_data)} bytes.")
-                # print(f"[AGENT TO CLIENT]: message: {json.dumps(message)}")
 
-                audio_buffer.extend(audio_data)
-                print(f"[BUFFER]: accumulated {len(audio_buffer)} bytes")
+                # 전역 버퍼에 저장
+                if user_id in audio_buffers:
+                    audio_buffers[user_id]["output"].extend(audio_data)
+                    print(f"[BUFFER]: user {user_id} output buffer size: {len(audio_buffers[user_id]['output'])} bytes")
                 continue
 
         # If it's text and a parial text, send it
@@ -205,6 +222,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # Store active sessions
 active_sessions = {}
+audio_buffers = {}  # user_id -> {"input": bytearray(), "output": bytearray()}
 
 
 @app.get("/")
@@ -231,12 +249,14 @@ async def sse_endpoint(user_id: int, is_audio: str = "false"):
         live_request_queue.close()
         if user_id_str in active_sessions:
             del active_sessions[user_id_str]
+        if user_id_str in audio_buffers:
+            del audio_buffers[user_id_str]  # 버퍼도 정리
         print(f"Client #{user_id} disconnected from SSE")
 
     # @observe(name="event_generator")
     async def event_generator():
         try:
-            async for data in agent_to_client_sse(live_events):
+            async for data in agent_to_client_sse(live_events, user_id_str):
                 yield data
         except Exception as e:
             print(f"Error in SSE stream: {e}")
@@ -276,10 +296,16 @@ async def send_message_endpoint(user_id: int, request: Request):
         content = Content(role="user", parts=[Part.from_text(text=data)])
         live_request_queue.send_content(content=content)
         print(f"[CLIENT TO AGENT]: {data}")
+    
     elif mime_type == "audio/pcm":
         decoded_data = base64.b64decode(data)
         live_request_queue.send_realtime(Blob(data=decoded_data, mime_type=mime_type))
-        # 유저 보이스 오디오 전송 
+        
+        # 전역 버퍼에 저장
+        if user_id_str in audio_buffers:
+            audio_buffers[user_id_str]["input"].extend(decoded_data)
+            print(f"[BUFFER]: user {user_id_str} input buffer size: {len(audio_buffers[user_id_str]['input'])} bytes")
+        
         print(f"[CLIENT TO AGENT]: audio/pcm: {len(decoded_data)} bytes")
         # print(f"[CLIENT TO AGENT]: decoded_data: {decoded_data}")
     else:
