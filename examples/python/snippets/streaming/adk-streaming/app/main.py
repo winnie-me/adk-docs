@@ -44,6 +44,8 @@ from google_search_agent.langfuse import setup_langfuse
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
 setup_langfuse()
+# from openinference.instrumentation.google_adk import GoogleADKInstrumentor
+# GoogleADKInstrumentor().instrument()
 #
 # ADK Streaming
 #
@@ -95,14 +97,14 @@ def pcm_to_mp3(pcm_data: bytes) -> bytes:
     audio = AudioSegment(
         data=pcm_data,
         sample_width=2,  # 16-bit
-        frame_rate=16000,  # 16kHz (Gemini 기본값)
+        frame_rate=24000,  # 16kHz (Gemini 기본값)
         channels=1  # mono
     )
     buffer = io.BytesIO()
     audio.export(buffer, format="mp3", bitrate="128k")
     return buffer.getvalue()
 
-@observe(name="agent_to_client_sse")
+# @observe(name="agent_to_client_sse")
 async def agent_to_client_sse(live_events):
     """Agent to client communication via SSE"""
     langfuse = get_client()
@@ -111,6 +113,7 @@ async def agent_to_client_sse(live_events):
     async for event in live_events:
         # If the turn complete or interrupted, send it
         if event.turn_complete or event.interrupted:
+            # print(f"[AGENT TO CLIENT]: event.tool_call: {event.tool_call}")
             message = {
                 "turn_complete": event.turn_complete,
                 "interrupted": event.interrupted,
@@ -121,19 +124,30 @@ async def agent_to_client_sse(live_events):
             # 버퍼에 오디오가 있으면 먼저 전송
             if audio_buffer:
                 mp3_data = pcm_to_mp3(bytes(audio_buffer))
-                # audio_message = {
-                #     "mime_type": "audio/pcm",
-                #     "data": base64.b64encode(audio_buffer).decode("ascii")
-                # }
                 
-                with langfuse.start_as_current_span(name="audio-span") as span:
+                with langfuse.start_as_current_span(name="audio-output") as span:
                     audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
-                    span.update_trace(metadata={"document": audio_media})
+                    span.update(metadata={
+                        "document": audio_media,
+                        "size_b": len(audio_buffer),
+                    })
                 
                 # yield f"data: {json.dumps(audio_message)}\n\n"
                 print(f"[AGENT TO CLIENT]: buffered audio: {len(audio_buffer)} bytes")
                 audio_buffer.clear()
-
+                
+            # 한 턴 완료 시점에 langfuse span 업데이트
+            with langfuse.start_as_current_span(name="agent-turn") as span:
+                span.update(
+                    usage={
+                        "input": getattr(event.usage_metadata, "prompt_token_count", None) if hasattr(event, "usage_metadata") and event.usage_metadata else None,
+                        "output": getattr(event.usage_metadata, "candidates_token_count", None) if hasattr(event, "usage_metadata") and event.usage_metadata else None,
+                    },
+                    metadata={
+                        "tools": getattr(event, "tool_calls_made", None),
+                        "model": getattr(event, "model_name", None),
+                    }
+                )
             continue
 
         # Read the Content and its first Part
@@ -153,15 +167,6 @@ async def agent_to_client_sse(live_events):
                     "mime_type": "audio/pcm",
                     "data": base64.b64encode(audio_data).decode("ascii")
                 }
-                # Create a span using a context manager
-                # with langfuse.start_as_current_span(name="audio-span") as span:
-                #     # Your processing logic here
-                #     # span.update(output="Processing complete")
-                #     audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
-                #     # Update the current trace with the media file
-                #     span.update_trace(
-                #         metadata={"document": audio_media}
-                #     )
  
                 yield f"data: {json.dumps(message)}\n\n"
                 print(f"[AGENT TO CLIENT]: audio/pcm: {len(audio_data)} bytes.")
@@ -208,7 +213,7 @@ async def root():
     return FileResponse(os.path.join(STATIC_DIR, "index.html"))
 
 
-@observe(name="sse_endpoint")
+# @observe(name="sse_endpoint")
 @app.get("/events/{user_id}")
 async def sse_endpoint(user_id: int, is_audio: str = "false"):
     """SSE endpoint for agent to client communication"""
@@ -228,7 +233,7 @@ async def sse_endpoint(user_id: int, is_audio: str = "false"):
             del active_sessions[user_id_str]
         print(f"Client #{user_id} disconnected from SSE")
 
-    @observe(name="event_generator")
+    # @observe(name="event_generator")
     async def event_generator():
         try:
             async for data in agent_to_client_sse(live_events):
