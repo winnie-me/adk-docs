@@ -1,31 +1,47 @@
 # Built-in tools
 
-These built-in tools provide ready-to-use functionality such as Google Search or
-code executors that provide agents with common capabilities. For instance, an
-agent that needs to retrieve information from the web can directly use the
-**google\_search** tool without any additional setup.
+## 요약
 
-## How to Use
+이 문서는 ADK에서 제공하는 Built-in Tools에 대한 포괄적인 가이드입니다. 주요 내용은 다음과 같습니다:
 
-1. **Import:** Import the desired tool from the tools module. This is `agents.tools` in Python or `com.google.adk.tools` in Java.
-2. **Configure:** Initialize the tool, providing required parameters if any.
-3. **Register:** Add the initialized tool to the **tools** list of your Agent.
+- **Built-in Tools의 목적**: Google Search, Code Execution 등 일반적인 기능을 제공하는 즉시 사용 가능한 Tool들
+- **사용 방법**: Import → Configure → Register의 3단계 프로세스
+- **사용 가능한 Tool들**:
+  - Google Search: Gemini 2 모델과 호환되는 웹 검색 기능
+  - Code Execution: Gemini 2 모델에서 코드 실행 기능
+  - GKE Code Executor: GKE 환경에서 안전하고 확장 가능한 코드 실행
+  - Vertex AI RAG Engine: 개인 데이터 검색을 위한 RAG 기능
+  - Vertex AI Search: 개인 데이터 스토어 검색
+  - BigQuery: 데이터셋, 테이블 정보 조회 및 SQL 실행
+  - Spanner: 데이터베이스 스키마 조회 및 SQL 실행
+- **다른 Tool과의 조합**: 여러 Built-in Tool 또는 다른 Tool과 함께 사용하는 방법
+- **제한사항**: 각 agent당 하나의 Built-in Tool만 지원, sub-agent에서 사용 불가
 
-Once added to an agent, the agent can decide to use the tool based on the **user
-prompt** and its **instructions**. The framework handles the execution of the
-tool when the agent calls it. Important: check the ***Limitations*** section of this page.
+이 문서는 개발자가 ADK의 Built-in Tools를 효과적으로 활용하는 데 필요한 모든 정보를 제공합니다.
 
-## Available Built-in tools
+---
 
-Note: Java only supports Google Search and Code Execution tools currently.
+이러한 Built-in Tools는 Google Search나 코드 실행기와 같은 일반적인 기능을 제공하여 agent에게 즉시 사용 가능한 기능을 제공합니다. 예를 들어, 웹에서 정보를 검색해야 하는 agent는 추가 설정 없이 **google\_search** Tool을 직접 사용할 수 있습니다.
+
+## 사용 방법
+
+1. **Import:** tools 모듈에서 원하는 Tool을 import합니다. Python에서는 `agents.tools`, Java에서는 `com.google.adk.tools`입니다.
+2. **Configure:** 필요한 매개변수가 있다면 제공하여 Tool을 초기화합니다.
+3. **Register:** 초기화된 Tool을 Agent의 **tools** 목록에 추가합니다.
+
+Agent에 추가되면, agent는 **사용자 프롬프트**와 **instructions**를 기반으로 Tool 사용을 결정할 수 있습니다. Framework는 agent가 Tool을 호출할 때 Tool의 실행을 처리합니다. 중요: 이 페이지의 ***제한사항*** 섹션을 확인하세요.
+
+## 사용 가능한 Built-in Tools
+
+참고: Java는 현재 Google Search와 Code Execution Tool만 지원합니다.
 
 ### Google Search
 
-The `google_search` tool allows the agent to perform web searches using Google Search. The `google_search` tool is only compatible with Gemini 2 models. For further details of the tool, see [Understanding Google Search grounding](../grounding/google_search_grounding.md).
+`google_search` Tool은 agent가 Google Search를 사용하여 웹 검색을 수행할 수 있게 해줍니다. `google_search` Tool은 Gemini 2 모델과만 호환됩니다. Tool에 대한 자세한 내용은 [Google Search grounding 이해하기](../grounding/google_search_grounding.md)를 참조하세요.
 
-!!! warning "Additional requirements when using the `google_search` tool"
-    When you use grounding with Google Search, and you receive Search suggestions in your response, you must display the Search suggestions in production and in your applications.
-    For more information on grounding with Google Search, see Grounding with Google Search documentation for [Google AI Studio](https://ai.google.dev/gemini-api/docs/grounding/search-suggestions) or [Vertex AI](https://cloud.google.com/vertex-ai/generative-ai/docs/grounding/grounding-search-suggestions). The UI code (HTML) is returned in the Gemini response as `renderedContent`, and you will need to show the HTML in your app, in accordance with the policy.
+!!! warning "`google_search` Tool 사용 시 추가 요구사항"
+    Google Search와 함께 grounding을 사용하고 응답에서 Search suggestions를 받는 경우, 프로덕션과 애플리케이션에서 Search suggestions를 표시해야 합니다.
+    Google Search와 함께 grounding에 대한 자세한 정보는 [Google AI Studio](https://ai.google.dev/gemini-api/docs/grounding/search-suggestions) 또는 [Vertex AI](https://cloud.google.com/vertex-ai/generative-ai/docs/grounding/grounding-search-suggestions)의 Grounding with Google Search 문서를 참조하세요. UI 코드(HTML)는 Gemini 응답에서 `renderedContent`로 반환되며, 정책에 따라 앱에서 HTML을 표시해야 합니다.
 
 === "Python"
 
@@ -41,9 +57,7 @@ The `google_search` tool allows the agent to perform web searches using Google S
 
 ### Code Execution
 
-The `built_in_code_execution` tool enables the agent to execute code,
-specifically when using Gemini 2 models. This allows the model to perform tasks
-like calculations, data manipulation, or running small scripts.
+`built_in_code_execution` Tool은 agent가 코드를 실행할 수 있게 해주며, 특히 Gemini 2 모델을 사용할 때 사용됩니다. 이를 통해 모델이 계산, 데이터 조작 또는 작은 스크립트 실행과 같은 작업을 수행할 수 있습니다.
 
 === "Python"
 
@@ -59,31 +73,25 @@ like calculations, data manipulation, or running small scripts.
 
 ### GKE Code Executor
 
-The GKE Code Executor (`GkeCodeExecutor`) provides a secure and scalable method
-for running LLM-generated code by leveraging the GKE (Google Kubernetes Engine)
-Sandbox environment, which uses gVisor for workload isolation.
+GKE Code Executor (`GkeCodeExecutor`)는 GKE (Google Kubernetes Engine) Sandbox 환경을 활용하여 LLM 생성 코드를 실행하는 안전하고 확장 가능한 방법을 제공합니다. 이 환경은 workload 격리를 위해 gVisor를 사용합니다.
 
-For each code execution request, it dynamically creates an ephemeral, sandboxed
-Kubernetes Job with a hardened Pod configuration. This is the recommended
-executor for production environments on GKE where security and isolation are
-critical.
+각 코드 실행 요청에 대해, 강화된 Pod 구성으로 임시적이고 샌드박스된 Kubernetes Job을 동적으로 생성합니다. 이는 보안과 격리가 중요한 GKE의 프로덕션 환경에서 권장되는 실행기입니다.
 
-#### System requirements
+#### 시스템 요구사항
 
-The following requirements must be met to successfully deploy your ADK project
-with the GKE Code Executor tool:
+GKE Code Executor Tool로 ADK 프로젝트를 성공적으로 배포하려면 다음 요구사항을 충족해야 합니다:
 
-- GKE cluster with a **gVisor-enabled node pool**.
-- Agent's service account requires specific **RBAC permissions**, which allow it to:
-    - Create, watch, and delete **Jobs** for each execution request.
-    - Manage **ConfigMaps** to inject code into the Job's pod.
-    - List **Pods** and read their **logs** to retrieve the execution result
-- Install the client library with GKE extras: `pip install google-adk[gke]`
+- **gVisor 활성화된 노드 풀**이 있는 GKE 클러스터.
+- Agent의 서비스 계정은 특정 **RBAC 권한**이 필요하며, 이를 통해 다음이 가능합니다:
+    - 각 실행 요청에 대한 **Job** 생성, 감시 및 삭제.
+    - Job의 pod에 코드를 주입하기 위한 **ConfigMap** 관리.
+    - 실행 결과를 검색하기 위한 **Pod** 나열 및 **로그** 읽기
+- GKE 추가 기능과 함께 클라이언트 라이브러리 설치: `pip install google-adk[gke]`
 
-For a complete, ready-to-use configuration, see the 
+완전하고 즉시 사용 가능한 구성은 
 [deployment_rbac.yaml](https://github.com/google/adk-python/blob/main/contributing/samples/gke_agent_sandbox/deployment_rbac.yaml)
-sample. For more information on deploying ADK workflows to GKE, see
-[Deploy to Google Kubernetes Engine (GKE)](/adk-docs/deploy/gke/).
+샘플을 참조하세요. ADK workflow를 GKE에 배포하는 방법에 대한 자세한 정보는
+[Google Kubernetes Engine (GKE)에 배포](/adk-docs/deploy/gke/)를 참조하세요.
 
 === "Python"
 
@@ -91,29 +99,27 @@ sample. For more information on deploying ADK workflows to GKE, see
     from google.adk.agents import LlmAgent
     from google.adk.code_executors import GkeCodeExecutor
 
-    # Initialize the executor, targeting the namespace where its ServiceAccount
-    # has the required RBAC permissions.
+    # ServiceAccount에 필요한 RBAC 권한이 있는 네임스페이스를 대상으로 실행기 초기화
     gke_executor = GkeCodeExecutor(
         namespace="agent-sandbox",
         timeout_seconds=600,
     )
 
-    # The agent will now use this executor for any code it generates.
+    # Agent는 이제 생성하는 모든 코드에 대해 이 실행기를 사용합니다.
     gke_agent = LlmAgent(
         name="gke_coding_agent",
         model="gemini-2.0-flash",
-        instruction="You are a helpful AI agent that writes and executes Python code.",
+        instruction="Python 코드를 작성하고 실행하는 도움이 되는 AI agent입니다.",
         code_executor=gke_executor,
     )
     ```
 
 ### Vertex AI RAG Engine
 
-The `vertex_ai_rag_retrieval` tool allows the agent to perform private data retrieval using Vertex
-AI RAG Engine.
+`vertex_ai_rag_retrieval` Tool은 agent가 Vertex AI RAG Engine을 사용하여 개인 데이터 검색을 수행할 수 있게 해줍니다.
 
-When you use grounding with Vertex AI RAG Engine, you need to prepare a RAG corpus before hand.
-Please refer to the [RAG ADK agent sample](https://github.com/google/adk-samples/blob/main/python/agents/RAG/rag/shared_libraries/prepare_corpus_and_data.py) or [Vertex AI RAG Engine page](https://cloud.google.com/vertex-ai/generative-ai/docs/rag-engine/rag-quickstart) for setting it up.
+Vertex AI RAG Engine과 함께 grounding을 사용할 때는 사전에 RAG corpus를 준비해야 합니다.
+설정 방법은 [RAG ADK agent 샘플](https://github.com/google/adk-samples/blob/main/python/agents/RAG/rag/shared_libraries/prepare_corpus_and_data.py) 또는 [Vertex AI RAG Engine 페이지](https://cloud.google.com/vertex-ai/generative-ai/docs/rag-engine/rag-quickstart)를 참조하세요.
 
 === "Python"
 
@@ -123,10 +129,7 @@ Please refer to the [RAG ADK agent sample](https://github.com/google/adk-samples
 
 ### Vertex AI Search
 
-The `vertex_ai_search_tool` uses Google Cloud Vertex AI Search, enabling the
-agent to search across your private, configured data stores (e.g., internal
-documents, company policies, knowledge bases). This built-in tool requires you
-to provide the specific data store ID during configuration. For further details of the tool, see [Understanding Vertex AI Search grounding](../grounding/vertex_ai_search_grounding.md).
+`vertex_ai_search_tool`은 Google Cloud Vertex AI Search를 사용하여 agent가 개인적이고 구성된 데이터 스토어(예: 내부 문서, 회사 정책, 지식 베이스)를 검색할 수 있게 해줍니다. 이 Built-in Tool은 구성 중에 특정 데이터 스토어 ID를 제공해야 합니다. Tool에 대한 자세한 내용은 [Vertex AI Search grounding 이해하기](../grounding/vertex_ai_search_grounding.md)를 참조하세요.
 
 
 ```py
@@ -136,16 +139,16 @@ to provide the specific data store ID during configuration. For further details 
 
 ### BigQuery
 
-These are a set of tools aimed to provide integration with BigQuery, namely:
+이는 BigQuery와의 통합을 제공하는 Tool 세트입니다:
 
-* **`list_dataset_ids`**: Fetches BigQuery dataset ids present in a GCP project.
-* **`get_dataset_info`**: Fetches metadata about a BigQuery dataset.
-* **`list_table_ids`**: Fetches table ids present in a BigQuery dataset.
-* **`get_table_info`**: Fetches metadata about a BigQuery table.
-* **`execute_sql`**: Runs a SQL query in BigQuery and fetch the result.
-* **`ask_data_insights`**: Answers questions about data in BigQuery tables using natural language.
+* **`list_dataset_ids`**: GCP 프로젝트에 있는 BigQuery 데이터셋 ID를 가져옵니다.
+* **`get_dataset_info`**: BigQuery 데이터셋에 대한 메타데이터를 가져옵니다.
+* **`list_table_ids`**: BigQuery 데이터셋에 있는 테이블 ID를 가져옵니다.
+* **`get_table_info`**: BigQuery 테이블에 대한 메타데이터를 가져옵니다.
+* **`execute_sql`**: BigQuery에서 SQL 쿼리를 실행하고 결과를 가져옵니다.
+* **`ask_data_insights`**: 자연어를 사용하여 BigQuery 테이블의 데이터에 대한 질문에 답변합니다.
 
-They are packaged in the toolset `BigQueryToolset`.
+이들은 `BigQueryToolset`에 패키지되어 있습니다.
 
 
 
@@ -156,17 +159,17 @@ They are packaged in the toolset `BigQueryToolset`.
 
 ### Spanner
 
-These are a set of tools aimed to provide integration with Spanner, namely:
+이는 Spanner와의 통합을 제공하는 Tool 세트입니다:
 
-* **`list_table_names`**: Fetches table names present in a GCP Spanner database.
-* **`list_table_indexes`**: Fetches table indexes present in a GCP Spanner database.
-* **`list_table_index_columns`**: Fetches table index columns present in a GCP Spanner database.
-* **`list_named_schemas`**: Fetches named schema for a Spanner database.
-* **`get_table_schema`**: Fetches Spanner database table schema and metadata information.
-* **`execute_sql`**: Runs a SQL query in Spanner database and fetch the result.
-* **`similarity_search`**: Similarity search in Spanner using a text query.
+* **`list_table_names`**: GCP Spanner 데이터베이스에 있는 테이블 이름을 가져옵니다.
+* **`list_table_indexes`**: GCP Spanner 데이터베이스에 있는 테이블 인덱스를 가져옵니다.
+* **`list_table_index_columns`**: GCP Spanner 데이터베이스에 있는 테이블 인덱스 컬럼을 가져옵니다.
+* **`list_named_schemas`**: Spanner 데이터베이스의 명명된 스키마를 가져옵니다.
+* **`get_table_schema`**: Spanner 데이터베이스 테이블 스키마와 메타데이터 정보를 가져옵니다.
+* **`execute_sql`**: Spanner 데이터베이스에서 SQL 쿼리를 실행하고 결과를 가져옵니다.
+* **`similarity_search`**: 텍스트 쿼리를 사용하여 Spanner에서 유사성 검색을 수행합니다.
 
-They are packaged in the toolset `SpannerToolset`.
+이들은 `SpannerToolset`에 패키지되어 있습니다.
 
 
 
@@ -174,10 +177,9 @@ They are packaged in the toolset `SpannerToolset`.
 --8<-- "examples/python/snippets/tools/built-in-tools/spanner.py"
 ```
 
-## Use Built-in tools with other tools
+## 다른 Tool과 함께 Built-in Tools 사용하기
 
-The following code sample demonstrates how to use multiple built-in tools or how
-to use built-in tools with other tools by using multiple agents:
+다음 코드 샘플은 여러 Built-in Tool을 사용하거나 여러 agent를 사용하여 Built-in Tool을 다른 Tool과 함께 사용하는 방법을 보여줍니다:
 
 === "Python"
 
@@ -192,7 +194,7 @@ to use built-in tools with other tools by using multiple agents:
         model='gemini-2.0-flash',
         name='SearchAgent',
         instruction="""
-        You're a specialist in Google Search
+        Google Search 전문가입니다
         """,
         tools=[google_search],
     )
@@ -200,7 +202,7 @@ to use built-in tools with other tools by using multiple agents:
         model='gemini-2.0-flash',
         name='CodeAgent',
         instruction="""
-        You're a specialist in Code Execution
+        Code Execution 전문가입니다
         """,
         code_executor=BuiltInCodeExecutor(),
     )
@@ -228,58 +230,55 @@ to use built-in tools with other tools by using multiple agents:
     
       public static void main(String[] args) {
 
-        // Define the SearchAgent
+        // SearchAgent 정의
         LlmAgent searchAgent =
             LlmAgent.builder()
                 .model(MODEL_ID)
                 .name("SearchAgent")
-                .instruction("You're a specialist in Google Search")
-                .tools(new GoogleSearchTool()) // Instantiate GoogleSearchTool
+                .instruction("Google Search 전문가입니다")
+                .tools(new GoogleSearchTool()) // GoogleSearchTool 인스턴스화
                 .build();
     
 
-        // Define the CodingAgent
+        // CodingAgent 정의
         LlmAgent codingAgent =
             LlmAgent.builder()
                 .model(MODEL_ID)
                 .name("CodeAgent")
-                .instruction("You're a specialist in Code Execution")
-                .tools(new BuiltInCodeExecutionTool()) // Instantiate BuiltInCodeExecutionTool
+                .instruction("Code Execution 전문가입니다")
+                .tools(new BuiltInCodeExecutionTool()) // BuiltInCodeExecutionTool 인스턴스화
                 .build();
 
-        // Define the RootAgent, which uses AgentTool.create() to wrap SearchAgent and CodingAgent
+        // SearchAgent와 CodingAgent를 래핑하기 위해 AgentTool.create()를 사용하는 RootAgent 정의
         BaseAgent rootAgent =
             LlmAgent.builder()
                 .name("RootAgent")
                 .model(MODEL_ID)
                 .description("Root Agent")
                 .tools(
-                    AgentTool.create(searchAgent), // Use create method
-                    AgentTool.create(codingAgent)   // Use create method
+                    AgentTool.create(searchAgent), // create 메서드 사용
+                    AgentTool.create(codingAgent)   // create 메서드 사용
                  )
                 .build();
 
-        // Note: This sample only demonstrates the agent definitions.
-        // To run these agents, you'd need to integrate them with a Runner and SessionService,
-        // similar to the previous examples.
-        System.out.println("Agents defined successfully:");
+        // 참고: 이 샘플은 agent 정의만 보여줍니다.
+        // 이러한 agent를 실행하려면 이전 예시와 유사하게 Runner와 SessionService와 통합해야 합니다.
+        System.out.println("Agent가 성공적으로 정의되었습니다:");
         System.out.println("  Root Agent: " + rootAgent.name());
-        System.out.println("  Search Agent (nested): " + searchAgent.name());
-        System.out.println("  Code Agent (nested): " + codingAgent.name());
+        System.out.println("  Search Agent (중첩): " + searchAgent.name());
+        System.out.println("  Code Agent (중첩): " + codingAgent.name());
       }
     }
     ```
 
 
-### Limitations
+### 제한사항
 
 !!! warning
 
-    Currently, for each root agent or single agent, only one built-in tool is
-    supported. No other tools of any type can be used in the same agent.
+    현재, 각 root agent 또는 단일 agent에 대해 하나의 Built-in Tool만 지원됩니다. 동일한 agent에서 다른 유형의 Tool을 사용할 수 없습니다.
 
- For example, the following approach that uses ***a built-in tool along with
- other tools*** within a single agent is **not** currently supported:
+ 예를 들어, 단일 agent 내에서 ***Built-in Tool과 다른 Tool을 함께 사용***하는 다음 접근법은 현재 **지원되지 않습니다**:
 
 === "Python"
 
@@ -289,7 +288,7 @@ to use built-in tools with other tools by using multiple agents:
         model="gemini-2.0-flash",
         description="Root Agent",
         tools=[custom_function], 
-        code_executor=BuiltInCodeExecutor() # <-- not supported when used with tools
+        code_executor=BuiltInCodeExecutor() # <-- tools와 함께 사용할 때 지원되지 않음
     )
     ```
 
@@ -300,17 +299,16 @@ to use built-in tools with other tools by using multiple agents:
             LlmAgent.builder()
                 .model(MODEL_ID)
                 .name("SearchAgent")
-                .instruction("You're a specialist in Google Search")
-                .tools(new GoogleSearchTool(), new YourCustomTool()) // <-- not supported
+                .instruction("Google Search 전문가입니다")
+                .tools(new GoogleSearchTool(), new YourCustomTool()) // <-- 지원되지 않음
                 .build();
     ```
 
 !!! warning
 
-    Built-in tools cannot be used within a sub-agent.
+    Built-in Tools는 sub-agent 내에서 사용할 수 없습니다.
 
-For example, the following approach that uses built-in tools within sub-agents
-is **not** currently supported:
+예를 들어, sub-agent 내에서 Built-in Tools를 사용하는 다음 접근법은 현재 **지원되지 않습니다**:
 
 === "Python"
 
@@ -319,7 +317,7 @@ is **not** currently supported:
         model='gemini-2.0-flash',
         name='SearchAgent',
         instruction="""
-        You're a specialist in Google Search
+        Google Search 전문가입니다
         """,
         tools=[google_search],
     )
@@ -327,7 +325,7 @@ is **not** currently supported:
         model='gemini-2.0-flash',
         name='CodeAgent',
         instruction="""
-        You're a specialist in Code Execution
+        Code Execution 전문가입니다
         """,
         code_executor=BuiltInCodeExecutor(),
     )
@@ -349,7 +347,7 @@ is **not** currently supported:
         LlmAgent.builder()
             .model("gemini-2.0-flash")
             .name("SearchAgent")
-            .instruction("You're a specialist in Google Search")
+            .instruction("Google Search 전문가입니다")
             .tools(new GoogleSearchTool())
             .build();
 
@@ -357,7 +355,7 @@ is **not** currently supported:
         LlmAgent.builder()
             .model("gemini-2.0-flash")
             .name("CodeAgent")
-            .instruction("You're a specialist in Code Execution")
+            .instruction("Code Execution 전문가입니다")
             .tools(new BuiltInCodeExecutionTool())
             .build();
     
@@ -367,6 +365,6 @@ is **not** currently supported:
             .name("RootAgent")
             .model("gemini-2.0-flash")
             .description("Root Agent")
-            .subAgents(searchAgent, codingAgent) // Not supported, as the sub agents use built in tools.
+            .subAgents(searchAgent, codingAgent) // sub agent가 Built-in Tools를 사용하므로 지원되지 않음
             .build();
     ```

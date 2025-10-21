@@ -1,48 +1,69 @@
 # Authenticating with Tools
 
-![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="This feature is currently available for Python. Java support is planned/ coming soon."}
+## 요약
 
-## Core Concepts
+이 문서는 ADK에서 Tool과 함께 인증을 처리하는 방법에 대한 포괄적인 가이드입니다. 주요 내용은 다음과 같습니다:
 
-Many tools need to access protected resources (like user data in Google Calendar, Salesforce records, etc.) and require authentication. ADK provides a system to handle various authentication methods securely.
+- **인증의 목적**: Google Calendar의 사용자 데이터, Salesforce 레코드 등 보호된 리소스에 접근하기 위한 인증 처리
+- **핵심 구성요소**:
+  - `AuthScheme`: API가 인증 자격 증명을 기대하는 방식 정의 (API Key, OAuth 2.0 Bearer token 등)
+  - `AuthCredential`: 인증 프로세스를 시작하는 데 필요한 초기 정보 보유 (OAuth Client ID/Secret, API key 값 등)
+- **지원하는 초기 자격 증명 유형**: API_KEY, HTTP, OAUTH2, OPEN_ID_CONNECT, SERVICE_ACCOUNT
+- **두 가지 여정**:
+  1. **인증된 Tool로 Agentic 애플리케이션 구축**: 기존 Tool 사용 시 인증 구성 및 클라이언트 측 상호작용 처리
+  2. **인증이 필요한 사용자 정의 Tool 구축**: `FunctionTool` 내부에서 인증 로직 구현
+- **인증 워크플로우**: 
+  - Tool 구성 → 인증 요청 감지 → 사용자 리디렉션 → 콜백 처리 → 토큰 교환 → Tool 재시도
+- **보안 고려사항**: 세션 상태에서 민감한 자격 증명 저장 시 암호화 및 보안 저장소 사용 권장
+- **실제 구현 예시**: OAuth2, OpenID Connect, Service Account를 사용한 구체적인 코드 예시
 
-The key components involved are:
-
-1. **`AuthScheme`**: Defines *how* an API expects authentication credentials (e.g., as an API Key in a header, an OAuth 2.0 Bearer token). ADK supports the same types of authentication schemes as OpenAPI 3.0. To know more about what each type of credential is, refer to [OpenAPI doc: Authentication](https://swagger.io/docs/specification/v3_0/authentication/). ADK uses specific classes like `APIKey`, `HTTPBearer`, `OAuth2`, `OpenIdConnectWithConfig`.  
-2. **`AuthCredential`**: Holds the *initial* information needed to *start* the authentication process (e.g., your application's OAuth Client ID/Secret, an API key value). It includes an `auth_type` (like `API_KEY`, `OAUTH2`, `SERVICE_ACCOUNT`) specifying the credential type.
-
-The general flow involves providing these details when configuring a tool. ADK then attempts to automatically exchange the initial credential for a usable one (like an access token) before the tool makes an API call. For flows requiring user interaction (like OAuth consent), a specific interactive process involving the Agent Client application is triggered.
-
-## Supported Initial Credential Types
-
-* **API\_KEY:** For simple key/value authentication. Usually requires no exchange.  
-* **HTTP:** Can represent Basic Auth (not recommended/supported for exchange) or already obtained Bearer tokens. If it's a Bearer token, no exchange is needed.  
-* **OAUTH2:** For standard OAuth 2.0 flows. Requires configuration (client ID, secret, scopes) and often triggers the interactive flow for user consent.  
-* **OPEN\_ID\_CONNECT:** For authentication based on OpenID Connect. Similar to OAuth2, often requires configuration and user interaction.  
-* **SERVICE\_ACCOUNT:** For Google Cloud Service Account credentials (JSON key or Application Default Credentials). Typically exchanged for a Bearer token.
-
-## Configuring Authentication on Tools
-
-You set up authentication when defining your tool:
-
-* **RestApiTool / OpenAPIToolset**: Pass `auth_scheme` and `auth_credential` during initialization
-
-* **GoogleApiToolSet Tools**: ADK has built-in 1st party tools like Google Calendar, BigQuery etc,. Use the toolset's specific method.
-
-* **APIHubToolset / ApplicationIntegrationToolset**: Pass `auth_scheme` and `auth_credential`during initialization, if the API managed in API Hub / provided by Application Integration requires authentication.
-
-!!! tip "WARNING" 
-    Storing sensitive credentials like access tokens and especially refresh tokens directly in the session state might pose security risks depending on your session storage backend (`SessionService`) and overall application security posture.
-
-    *   **`InMemorySessionService`:** Suitable for testing and development, but data is lost when the process ends. Less risk as it's transient.
-    *   **Database/Persistent Storage:** **Strongly consider encrypting** the token data before storing it in the database using a robust encryption library (like `cryptography`) and managing encryption keys securely (e.g., using a key management service).
-    *   **Secure Secret Stores:** For production environments, storing sensitive credentials in a dedicated secret manager (like Google Cloud Secret Manager or HashiCorp Vault) is the **most recommended approach**. Your tool could potentially store only short-lived access tokens or secure references (not the refresh token itself) in the session state, fetching the necessary secrets from the secure store when needed.
+이 문서는 개발자가 ADK에서 안전하고 효과적인 인증 시스템을 구축하는 데 필요한 모든 정보를 제공합니다.
 
 ---
 
-## Journey 1: Building Agentic Applications with Authenticated Tools
+![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="This feature is currently available for Python. Java support is planned/ coming soon."}
 
-This section focuses on using pre-existing tools (like those from `RestApiTool/ OpenAPIToolset`, `APIHubToolset`, `GoogleApiToolSet`) that require authentication within your agentic application. Your main responsibility is configuring the tools and handling the client-side part of interactive authentication flows (if required by the tool).
+## 핵심 개념
+
+많은 Tool이 보호된 리소스(Google Calendar의 사용자 데이터, Salesforce 레코드 등)에 접근해야 하며 인증이 필요합니다. ADK는 다양한 인증 방법을 안전하게 처리하는 시스템을 제공합니다.
+
+관련된 핵심 구성요소는 다음과 같습니다:
+
+1. **`AuthScheme`**: API가 인증 자격 증명을 기대하는 *방식*을 정의합니다(예: 헤더의 API Key, OAuth 2.0 Bearer token). ADK는 OpenAPI 3.0과 동일한 유형의 인증 스키마를 지원합니다. 각 자격 증명 유형에 대한 자세한 내용은 [OpenAPI 문서: 인증](https://swagger.io/docs/specification/v3_0/authentication/)을 참조하세요. ADK는 `APIKey`, `HTTPBearer`, `OAuth2`, `OpenIdConnectWithConfig`와 같은 특정 클래스를 사용합니다.  
+2. **`AuthCredential`**: 인증 프로세스를 *시작*하는 데 필요한 *초기* 정보를 보유합니다(예: 애플리케이션의 OAuth Client ID/Secret, API key 값). 자격 증명 유형을 지정하는 `auth_type`(예: `API_KEY`, `OAUTH2`, `SERVICE_ACCOUNT`)을 포함합니다.
+
+일반적인 흐름은 Tool을 구성할 때 이러한 세부사항을 제공하는 것을 포함합니다. ADK는 그런 다음 Tool이 API 호출을 하기 전에 초기 자격 증명을 사용 가능한 자격 증명(예: 액세스 토큰)으로 자동 교환을 시도합니다. 사용자 상호작용이 필요한 흐름(예: OAuth 동의)의 경우, Agent Client 애플리케이션을 포함한 특정 상호작용 프로세스가 트리거됩니다.
+
+## 지원하는 초기 자격 증명 유형
+
+* **API\_KEY:** 간단한 키/값 인증용입니다. 일반적으로 교환이 필요하지 않습니다.  
+* **HTTP:** Basic Auth(교환에 권장되지 않음/지원되지 않음) 또는 이미 획득한 Bearer token을 나타낼 수 있습니다. Bearer token인 경우 교환이 필요하지 않습니다.  
+* **OAUTH2:** 표준 OAuth 2.0 흐름용입니다. 구성(client ID, secret, scopes)이 필요하며 종종 사용자 동의를 위한 상호작용 흐름을 트리거합니다.  
+* **OPEN\_ID\_CONNECT:** OpenID Connect 기반 인증용입니다. OAuth2와 유사하며, 종종 구성과 사용자 상호작용이 필요합니다.  
+* **SERVICE\_ACCOUNT:** Google Cloud Service Account 자격 증명(JSON key 또는 Application Default Credentials)용입니다. 일반적으로 Bearer token으로 교환됩니다.
+
+## Tool에서 인증 구성
+
+Tool을 정의할 때 인증을 설정합니다:
+
+* **RestApiTool / OpenAPIToolset**: 초기화 중에 `auth_scheme`과 `auth_credential`을 전달합니다
+
+* **GoogleApiToolSet Tool**: ADK는 Google Calendar, BigQuery 등과 같은 내장 1st party Tool을 가지고 있습니다. Toolset의 특정 메서드를 사용하세요.
+
+* **APIHubToolset / ApplicationIntegrationToolset**: API Hub에서 관리하거나 Application Integration에서 제공하는 API에 인증이 필요한 경우 초기화 중에 `auth_scheme`과 `auth_credential`을 전달합니다.
+
+!!! tip "경고" 
+    액세스 토큰과 특히 refresh token과 같은 민감한 자격 증명을 세션 상태에 직접 저장하는 것은 세션 저장 백엔드(`SessionService`)와 전체 애플리케이션 보안 상태에 따라 보안 위험을 초래할 수 있습니다.
+
+    *   **`InMemorySessionService`:** 테스트 및 개발에 적합하지만 프로세스가 종료되면 데이터가 손실됩니다. 일시적이므로 위험이 적습니다.
+    *   **데이터베이스/영구 저장소:** 데이터베이스에 저장하기 전에 강력한 암호화 라이브러리(예: `cryptography`)를 사용하여 토큰 데이터를 암호화하고 암호화 키를 안전하게 관리하는 것을 **강력히 고려**하세요(예: 키 관리 서비스 사용).
+    *   **보안 Secret 저장소:** 프로덕션 환경의 경우, 전용 secret manager(예: Google Cloud Secret Manager 또는 HashiCorp Vault)에 민감한 자격 증명을 저장하는 것이 **가장 권장되는 접근 방식**입니다. Tool은 잠재적으로 세션 상태에 단기 액세스 토큰이나 보안 참조(refresh token 자체가 아님)만 저장하고, 필요할 때 보안 저장소에서 필요한 secret을 가져올 수 있습니다.
+
+---
+
+## 여정 1: 인증된 Tool로 Agentic 애플리케이션 구축
+
+이 섹션은 Agentic 애플리케이션 내에서 인증이 필요한 기존 Tool(`RestApiTool/ OpenAPIToolset`, `APIHubToolset`, `GoogleApiToolSet` 등)을 사용하는 데 중점을 둡니다. 주요 책임은 Tool을 구성하고 상호작용 인증 흐름의 클라이언트 측 부분을 처리하는 것입니다(Tool에서 필요한 경우).
 
 ### 1. Configuring Tools with Authentication
 

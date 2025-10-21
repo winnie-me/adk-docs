@@ -1,124 +1,121 @@
-# Using Different Models with ADK
+# ADK와 함께 다양한 모델 사용하기
+
+## 요약
+
+이 문서는 ADK에서 다양한 Large Language Model(LLM)을 통합하는 방법에 대해 설명합니다. ADK는 유연성을 위해 설계되어 다양한 LLM을 Agent에 통합할 수 있습니다.
+
+주요 통합 방법:
+- **Direct String/Registry**: Google Cloud와 긴밀하게 통합된 모델(Gemini, Vertex AI)에 대해 모델 이름을 직접 제공
+- **Wrapper Classes**: Google 생태계 외부 모델이나 특정 클라이언트 구성이 필요한 모델에 대해 래퍼 클래스 사용
+
+지원되는 모델 유형:
+- **Google Gemini**: Google AI Studio 또는 Vertex AI를 통한 접근
+- **Anthropic Claude**: Java에서 직접 API 또는 Vertex AI 백엔드 지원
+- **LiteLLM**: OpenAI, Anthropic, Cohere 등 다양한 제공업체의 모델 지원
+- **로컬/자체 호스팅**: Ollama, vLLM 등을 통한 오픈소스 모델
+- **Vertex AI**: Model Garden 배포, 파인튜닝 모델, 서드파티 모델
+
+---
 
 !!! Note
-    Java ADK currently supports Gemini and Anthropic models. More model support coming soon.
+    Java ADK는 현재 Gemini와 Anthropic 모델을 지원합니다. 더 많은 모델 지원이 곧 제공될 예정입니다.
 
-The Agent Development Kit (ADK) is designed for flexibility, allowing you to
-integrate various Large Language Models (LLMs) into your agents. While the setup
-for Google Gemini models is covered in the
-[Setup Foundation Models](../get-started/installation.md) guide, this page
-details how to leverage Gemini effectively and integrate other popular models,
-including those hosted externally or running locally.
+Agent Development Kit (ADK)는 유연성을 위해 설계되어 다양한 Large Language Model(LLM)을 Agent에 통합할 수 있습니다. Google Gemini 모델 설정은 [기초 모델 설정](../get-started/installation.md) 가이드에서 다루지만, 이 페이지는 Gemini를 효과적으로 활용하고 외부에서 호스팅되거나 로컬에서 실행되는 다른 인기 모델을 포함한 모델을 통합하는 방법을 자세히 설명합니다.
 
-ADK primarily uses two mechanisms for model integration:
+ADK는 모델 통합을 위해 주로 두 가지 메커니즘을 사용합니다:
 
-1. **Direct String / Registry:** For models tightly integrated with Google Cloud
-   (like Gemini models accessed via Google AI Studio or Vertex AI) or models
-   hosted on Vertex AI endpoints. You typically provide the model name or
-   endpoint resource string directly to the `LlmAgent`. ADK's internal registry
-   resolves this string to the appropriate backend client, often utilizing the
-   `google-genai` library.
-2. **Wrapper Classes:** For broader compatibility, especially with models
-   outside the Google ecosystem or those requiring specific client
-   configurations (like models accessed via LiteLLM). You instantiate a specific
-   wrapper class (e.g., `LiteLlm`) and pass this object as the `model` parameter
-   to your `LlmAgent`.
+1. **Direct String / Registry:** Google Cloud와 긴밀하게 통합된 모델(Google AI Studio 또는 Vertex AI를 통해 액세스되는 Gemini 모델과 같은)이나 Vertex AI 엔드포인트에서 호스팅되는 모델의 경우. 일반적으로 모델 이름이나 엔드포인트 리소스 문자열을 `LlmAgent`에 직접 제공합니다. ADK의 내부 레지스트리가 이 문자열을 적절한 백엔드 클라이언트로 해결하며, 종종 `google-genai` 라이브러리를 활용합니다.
+2. **Wrapper Classes:** 더 넓은 호환성을 위해, 특히 Google 생태계 외부의 모델이나 특정 클라이언트 구성이 필요한 모델(LiteLLM을 통해 액세스되는 모델과 같은)의 경우. 특정 래퍼 클래스(예: `LiteLlm`)를 인스턴스화하고 이 객체를 `LlmAgent`의 `model` 매개변수로 전달합니다.
 
-The following sections guide you through using these methods based on your needs.
+다음 섹션들은 필요에 따라 이러한 방법을 사용하는 방법을 안내합니다.
 
-## Using Google Gemini Models
+## Google Gemini 모델 사용하기
 
-This section covers authenticating with Google's Gemini models, either through Google AI Studio for rapid development or Google Cloud Vertex AI for enterprise applications. This is the most direct way to use Google's flagship models within ADK.
+이 섹션은 빠른 개발을 위한 Google AI Studio 또는 엔터프라이즈 애플리케이션을 위한 Google Cloud Vertex AI를 통해 Google의 Gemini 모델로 인증하는 방법을 다룹니다. 이는 ADK 내에서 Google의 플래그십 모델을 사용하는 가장 직접적인 방법입니다.
 
-**Integration Method:** Once you are authenticated using one of the below methods, you can pass the model's identifier string directly to the
-`model` parameter of `LlmAgent`.
+**통합 방법:** 아래 방법 중 하나를 사용하여 인증하면 모델의 식별자 문자열을 `LlmAgent`의 `model` 매개변수에 직접 전달할 수 있습니다.
 
 
 !!!tip 
 
-    The `google-genai` library, used internally by ADK for Gemini models, can connect
-    through either Google AI Studio or Vertex AI.
+    Gemini 모델에 대해 ADK에서 내부적으로 사용하는 `google-genai` 라이브러리는 Google AI Studio 또는 Vertex AI를 통해 연결할 수 있습니다.
 
-    **Model support for voice/video streaming**
+    **음성/비디오 스트리밍을 위한 모델 지원**
 
-    In order to use voice/video streaming in ADK, you will need to use Gemini
-    models that support the Live API. You can find the **model ID(s)** that
-    support the Gemini Live API in the documentation:
+    ADK에서 음성/비디오 스트리밍을 사용하려면 Gemini Live API를 지원하는 Gemini 모델을 사용해야 합니다. Gemini Live API를 지원하는 **모델 ID**는 다음 문서에서 찾을 수 있습니다:
 
     - [Google AI Studio: Gemini Live API](https://ai.google.dev/gemini-api/docs/models#live-api)
     - [Vertex AI: Gemini Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api)
 
 ### Google AI Studio
 
-This is the simplest method and is recommended for getting started quickly.
+이는 가장 간단한 방법이며 빠르게 시작하기에 권장됩니다.
 
-*   **Authentication Method:** API Key
-*   **Setup:**
-    1.  **Get an API key:** Obtain your key from [Google AI Studio](https://aistudio.google.com/apikey).
-    2.  **Set environment variables:** Create a `.env` file (Python) or `.properties` (Java) in your project's root directory and add the following lines. ADK will automatically load this file.
+*   **인증 방법:** API Key
+*   **설정:**
+    1.  **API 키 받기:** [Google AI Studio](https://aistudio.google.com/apikey)에서 키를 받습니다.
+    2.  **환경 변수 설정:** 프로젝트의 루트 디렉토리에 `.env` 파일(Python) 또는 `.properties` 파일(Java)을 생성하고 다음 줄들을 추가합니다. ADK가 이 파일을 자동으로 로드합니다.
 
         ```shell
         export GOOGLE_API_KEY="YOUR_GOOGLE_API_KEY"
         export GOOGLE_GENAI_USE_VERTEXAI=FALSE
         ```
 
-        (or)
+        (또는)
         
-        Pass these variables during the model initialization via the `Client` (see example below).
+        모델 초기화 중에 `Client`를 통해 이러한 변수들을 전달합니다(아래 예제 참조).
 
-* **Models:** Find all available models on the
-  [Google AI for Developers site](https://ai.google.dev/gemini-api/docs/models).
+* **모델:** [Google AI for Developers 사이트](https://ai.google.dev/gemini-api/docs/models)에서 사용 가능한 모든 모델을 찾을 수 있습니다.
 
 ### Google Cloud Vertex AI
 
-For scalable and production-oriented use cases, Vertex AI is the recommended platform. Gemini on Vertex AI supports enterprise-grade features, security, and compliance controls. Based on your development environment and usecase, *choose one of the below methods to authenticate*.
+확장 가능하고 프로덕션 지향적인 사용 사례의 경우 Vertex AI가 권장 플랫폼입니다. Vertex AI의 Gemini는 엔터프라이즈급 기능, 보안 및 컴플라이언스 제어를 지원합니다. 개발 환경과 사용 사례에 따라 *아래 방법 중 하나를 선택하여 인증하세요*.
 
-**Pre-requisites:** A Google Cloud Project with [Vertex AI enabled](https://console.cloud.google.com/apis/enableflow;apiid=aiplatform.googleapis.com).
+**전제 조건:** [Vertex AI가 활성화된](https://console.cloud.google.com/apis/enableflow;apiid=aiplatform.googleapis.com) Google Cloud Project.
 
-### **Method A: User Credentials (for Local Development)**
+### **방법 A: 사용자 자격 증명 (로컬 개발용)**
 
-1.  **Install the gcloud CLI:** Follow the official [installation instructions](https://cloud.google.com/sdk/docs/install).
-2.  **Log in using ADC:** This command opens a browser to authenticate your user account for local development.
+1.  **gcloud CLI 설치:** 공식 [설치 지침](https://cloud.google.com/sdk/docs/install)을 따릅니다.
+2.  **ADC를 사용하여 로그인:** 이 명령은 로컬 개발을 위해 사용자 계정을 인증하기 위해 브라우저를 엽니다.
     ```bash
     gcloud auth application-default login
     ```
-3.  **Set environment variables:**
+3.  **환경 변수 설정:**
     ```shell
     export GOOGLE_CLOUD_PROJECT="YOUR_PROJECT_ID"
-    export GOOGLE_CLOUD_LOCATION="YOUR_VERTEX_AI_LOCATION" # e.g., us-central1
+    export GOOGLE_CLOUD_LOCATION="YOUR_VERTEX_AI_LOCATION" # 예: us-central1
     ```     
     
-    Explicitly tell the library to use Vertex AI:
+    라이브러리가 Vertex AI를 사용하도록 명시적으로 알립니다:
 
     ```shell
     export GOOGLE_GENAI_USE_VERTEXAI=TRUE
     ```
 
-4. **Models:** Find available model IDs in the
-  [Vertex AI documentation](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/models).
+4. **모델:** [Vertex AI 문서](https://cloud.google.com/vertex-ai/generative-ai/docs/learn/models)에서 사용 가능한 모델 ID를 찾습니다.
 
-### **Method B: Vertex AI Express Mode**
-[Vertex AI Express Mode](https://cloud.google.com/vertex-ai/generative-ai/docs/start/express-mode/overview) offers a simplified, API-key-based setup for rapid prototyping.
+### **방법 B: Vertex AI Express Mode**
+[Vertex AI Express Mode](https://cloud.google.com/vertex-ai/generative-ai/docs/start/express-mode/overview)는 빠른 프로토타이핑을 위한 간소화된 API 키 기반 설정을 제공합니다.
 
-1.  **Sign up for Express Mode** to get your API key.
-2.  **Set environment variables:**
+1.  **Express Mode에 가입**하여 API 키를 받습니다.
+2.  **환경 변수 설정:**
     ```shell
     export GOOGLE_API_KEY="PASTE_YOUR_EXPRESS_MODE_API_KEY_HERE"
     export GOOGLE_GENAI_USE_VERTEXAI=TRUE
     ```
 
-### **Method C: Service Account (for Production & Automation)**
+### **방법 C: 서비스 계정 (프로덕션 및 자동화용)**
 
-For deployed applications, a service account is the standard method.
+배포된 애플리케이션의 경우 서비스 계정이 표준 방법입니다.
 
-1.  [**Create a Service Account**](https://cloud.google.com/iam/docs/service-accounts-create#console) and grant it the `Vertex AI User` role.
-2.  **Provide credentials to your application:**
-    *   **On Google Cloud:** If you are running the agent in Cloud Run, GKE, VM or other Google Cloud services, the environment can automatically provide the service account credentials. You don't have to create a key file.
-    *   **Elsewhere:** Create a [service account key file](https://cloud.google.com/iam/docs/keys-create-delete#console) and point to it with an environment variable:
+1.  [**서비스 계정 생성**](https://cloud.google.com/iam/docs/service-accounts-create#console)하고 `Vertex AI User` 역할을 부여합니다.
+2.  **애플리케이션에 자격 증명 제공:**
+    *   **Google Cloud에서:** Cloud Run, GKE, VM 또는 기타 Google Cloud 서비스에서 Agent를 실행하는 경우 환경이 자동으로 서비스 계정 자격 증명을 제공할 수 있습니다. 키 파일을 생성할 필요가 없습니다.
+    *   **다른 곳에서:** [서비스 계정 키 파일](https://cloud.google.com/iam/docs/keys-create-delete#console)을 생성하고 환경 변수로 가리킵니다:
         ```bash
         export GOOGLE_APPLICATION_CREDENTIALS="/path/to/your/keyfile.json"
         ```
-    Instead of the key file, you can also authenticate the service account using Workload Identity. But this is outside the scope of this guide.
+    키 파일 대신 Workload Identity를 사용하여 서비스 계정을 인증할 수도 있습니다. 하지만 이는 이 가이드의 범위를 벗어납니다.
 
 **Example:**
 
@@ -183,28 +180,28 @@ For deployed applications, a service account is the standard method.
     // different availability or quota limitations.
     ```
 
-!!!warning "Secure Your Credentials"
-    Service account credentials or API keys are powerful credentials. Never expose them publicly. Use a secret manager like [Google Secret Manager](https://cloud.google.com/secret-manager) to store and access them securely in production.
+!!!warning "자격 증명 보안"
+    서비스 계정 자격 증명이나 API 키는 강력한 자격 증명입니다. 절대 공개적으로 노출하지 마세요. 프로덕션에서 안전하게 저장하고 액세스하기 위해 [Google Secret Manager](https://cloud.google.com/secret-manager)와 같은 비밀 관리자를 사용하세요.
 
-## Using Anthropic models
+## Anthropic 모델 사용하기
 
-![java_only](https://img.shields.io/badge/Supported_in-Java-orange){ title="This feature is currently available for Java. Python support for direct Anthropic API (non-Vertex) is via LiteLLM."}
+![java_only](https://img.shields.io/badge/Supported_in-Java-orange){ title="이 기능은 현재 Java에서 사용할 수 있습니다. 직접 Anthropic API(비-Vertex)에 대한 Python 지원은 LiteLLM을 통해 제공됩니다."}
 
-You can integrate Anthropic's Claude models directly using their API key or from a Vertex AI backend into your Java ADK applications by using the ADK's `Claude` wrapper class.
+ADK의 `Claude` 래퍼 클래스를 사용하여 Anthropic의 Claude 모델을 API 키를 통해 직접 통합하거나 Vertex AI 백엔드에서 Java ADK 애플리케이션으로 통합할 수 있습니다.
 
-For Vertex AI backend, see the [Third-Party Models on Vertex AI](#third-party-models-on-vertex-ai-eg-anthropic-claude) section.
+Vertex AI 백엔드의 경우 [Vertex AI의 서드파티 모델](#third-party-models-on-vertex-ai-eg-anthropic-claude) 섹션을 참조하세요.
 
-**Prerequisites:**
+**전제 조건:**
 
-1.  **Dependencies:**
-    *   **Anthropic SDK Classes (Transitive):** The Java ADK's `com.google.adk.models.Claude` wrapper relies on classes from Anthropic's official Java SDK. These are typically included as **transitive dependencies**.
+1.  **의존성:**
+    *   **Anthropic SDK 클래스 (전이적):** Java ADK의 `com.google.adk.models.Claude` 래퍼는 Anthropic의 공식 Java SDK의 클래스에 의존합니다. 이들은 일반적으로 **전이적 의존성**으로 포함됩니다.
 
-2.  **Anthropic API Key:**
-    *   Obtain an API key from Anthropic. Securely manage this key using a secret manager.
+2.  **Anthropic API 키:**
+    *   Anthropic에서 API 키를 받습니다. 비밀 관리자를 사용하여 이 키를 안전하게 관리하세요.
 
-**Integration:**
+**통합:**
 
-Instantiate `com.google.adk.models.Claude`, providing the desired Claude model name and an `AnthropicOkHttpClient` configured with your API key. Then, pass this `Claude` instance to your `LlmAgent`.
+원하는 Claude 모델 이름과 API 키로 구성된 `AnthropicOkHttpClient`를 제공하여 `com.google.adk.models.Claude`를 인스턴스화합니다. 그런 다음 이 `Claude` 인스턴스를 `LlmAgent`에 전달합니다.
 
 **Example:**
 
@@ -251,44 +248,37 @@ public class DirectAnthropicAgent {
 
 
 
-## Using Cloud & Proprietary Models via LiteLLM
+## LiteLLM을 통한 클라우드 및 독점 모델 사용
 
 ![python_only](https://img.shields.io/badge/Supported_in-Python-blue)
 
-To access a vast range of LLMs from providers like OpenAI, Anthropic (non-Vertex
-AI), Cohere, and many others, ADK offers integration through the LiteLLM
-library.
+OpenAI, Anthropic(비-Vertex AI), Cohere 및 기타 많은 제공업체의 다양한 LLM에 액세스하기 위해 ADK는 LiteLLM 라이브러리를 통한 통합을 제공합니다.
 
-**Integration Method:** Instantiate the `LiteLlm` wrapper class and pass it to
-the `model` parameter of `LlmAgent`.
+**통합 방법:** `LiteLlm` 래퍼 클래스를 인스턴스화하고 이를 `LlmAgent`의 `model` 매개변수에 전달합니다.
 
-**LiteLLM Overview:** [LiteLLM](https://docs.litellm.ai/) acts as a translation
-layer, providing a standardized, OpenAI-compatible interface to over 100+ LLMs.
+**LiteLLM 개요:** [LiteLLM](https://docs.litellm.ai/)은 100개 이상의 LLM에 대한 표준화된 OpenAI 호환 인터페이스를 제공하는 번역 계층 역할을 합니다.
 
-**Setup:**
+**설정:**
 
-1. **Install LiteLLM:**
+1. **LiteLLM 설치:**
         ```shell
         pip install litellm
         ```
-2. **Set Provider API Keys:** Configure API keys as environment variables for
-   the specific providers you intend to use.
+2. **제공업체 API 키 설정:** 사용하려는 특정 제공업체에 대한 API 키를 환경 변수로 구성합니다.
 
-    * *Example for OpenAI:*
+    * *OpenAI 예제:*
 
         ```shell
         export OPENAI_API_KEY="YOUR_OPENAI_API_KEY"
         ```
 
-    * *Example for Anthropic (non-Vertex AI):*
+    * *Anthropic(비-Vertex AI) 예제:*
 
         ```shell
         export ANTHROPIC_API_KEY="YOUR_ANTHROPIC_API_KEY"
         ```
 
-    * *Consult the
-      [LiteLLM Providers Documentation](https://docs.litellm.ai/docs/providers)
-      for the correct environment variable names for other providers.*
+    * *다른 제공업체에 대한 올바른 환경 변수 이름은 [LiteLLM 제공업체 문서](https://docs.litellm.ai/docs/providers)를 참조하세요.*
 
         **Example:**
 
@@ -315,45 +305,41 @@ layer, providing a standardized, OpenAI-compatible interface to over 100+ LLMs.
         )
         ```
 
-!!!warning "Windows Encoding Note for LiteLLM"
+!!!warning "LiteLLM용 Windows 인코딩 참고사항"
 
-    When using ADK agents with LiteLLM on Windows, you might encounter a `UnicodeDecodeError`. This error occurs because LiteLLM may attempt to read cached files using the default Windows encoding (`cp1252`) instead of UTF-8.
+    Windows에서 LiteLLM과 함께 ADK Agent를 사용할 때 `UnicodeDecodeError`가 발생할 수 있습니다. 이 오류는 LiteLLM이 UTF-8 대신 기본 Windows 인코딩(`cp1252`)을 사용하여 캐시된 파일을 읽으려고 시도하기 때문에 발생합니다.
 
-    To prevent this, we recommend setting the `PYTHONUTF8` environment variable to `1`. This forces Python to use UTF-8 for all file I/O.
+    이를 방지하기 위해 `PYTHONUTF8` 환경 변수를 `1`로 설정하는 것을 권장합니다. 이렇게 하면 Python이 모든 파일 I/O에 대해 UTF-8을 사용하도록 강제됩니다.
 
-    **Example (PowerShell):**
+    **예제 (PowerShell):**
     ```powershell
-    # Set for the current session
+    # 현재 세션에 대해 설정
     $env:PYTHONUTF8 = "1"
 
-    # Set persistently for the user
+    # 사용자에 대해 지속적으로 설정
     [System.Environment]::SetEnvironmentVariable('PYTHONUTF8', '1', [System.EnvironmentVariableTarget]::User)
     ```
 
 
-## Using Open & Local Models via LiteLLM
+## LiteLLM을 통한 오픈 및 로컬 모델 사용
 
 ![python_only](https://img.shields.io/badge/Supported_in-Python-blue)
 
-For maximum control, cost savings, privacy, or offline use cases, you can run
-open-source models locally or self-host them and integrate them using LiteLLM.
+최대한의 제어, 비용 절약, 프라이버시 또는 오프라인 사용 사례를 위해 오픈소스 모델을 로컬에서 실행하거나 자체 호스팅하고 LiteLLM을 사용하여 통합할 수 있습니다.
 
-**Integration Method:** Instantiate the `LiteLlm` wrapper class, configured to
-point to your local model server.
+**통합 방법:** 로컬 모델 서버를 가리키도록 구성된 `LiteLlm` 래퍼 클래스를 인스턴스화합니다.
 
-### Ollama Integration
+### Ollama 통합
 
-[Ollama](https://ollama.com/) allows you to easily run open-source models
-locally.
+[Ollama](https://ollama.com/)를 사용하면 오픈소스 모델을 로컬에서 쉽게 실행할 수 있습니다.
 
-#### Model choice
+#### 모델 선택
 
-If your agent is relying on tools, please make sure that you select a model with
-tool support from [Ollama website](https://ollama.com/search?c=tools).
+Agent가 도구에 의존하는 경우 [Ollama 웹사이트](https://ollama.com/search?c=tools)에서 도구 지원이 있는 모델을 선택했는지 확인하세요.
 
-For reliable results, we recommend using a decent-sized model with tool support.
+안정적인 결과를 위해 도구 지원이 있는 적당한 크기의 모델 사용을 권장합니다.
 
-The tool support for the model can be checked with the following command:
+다음 명령으로 모델의 도구 지원을 확인할 수 있습니다:
 
 ```bash
 ollama show mistral-small3.1
@@ -370,50 +356,44 @@ ollama show mistral-small3.1
     tools
 ```
 
-You are supposed to see `tools` listed under capabilities.
+기능에서 `tools`가 나열된 것을 볼 수 있어야 합니다.
 
-You can also look at the template the model is using and tweak it based on your
-needs.
+모델이 사용하는 템플릿을 보고 필요에 따라 조정할 수도 있습니다.
 
 ```bash
 ollama show --modelfile llama3.2 > model_file_to_modify
 ```
 
-For instance, the default template for the above model inherently suggests that
-the model shall call a function all the time. This may result in an infinite
-loop of function calls.
+예를 들어, 위 모델의 기본 템플릿은 모델이 항상 함수를 호출해야 한다고 암시합니다. 이는 함수 호출의 무한 루프를 초래할 수 있습니다.
 
 ```
-Given the following functions, please respond with a JSON for a function call
-with its proper arguments that best answers the given prompt.
+다음 함수가 주어지면, 주어진 프롬프트에 가장 잘 답하는 함수 호출과 적절한 인수를 가진 JSON으로 응답하세요.
 
-Respond in the format {"name": function name, "parameters": dictionary of
-argument name and its value}. Do not use variables.
+{"name": 함수 이름, "parameters": 인수 이름과 그 값의 딕셔너리} 형식으로 응답하세요. 변수를 사용하지 마세요.
 ```
 
-You can swap such prompts with a more descriptive one to prevent infinite tool
-call loops.
+무한 도구 호출 루프를 방지하기 위해 이러한 프롬프트를 더 설명적인 것으로 교체할 수 있습니다.
 
-For instance:
+예를 들어:
 
 ```
-Review the user's prompt and the available functions listed below.
-First, determine if calling one of these functions is the most appropriate way to respond. A function call is likely needed if the prompt asks for a specific action, requires external data lookup, or involves calculations handled by the functions. If the prompt is a general question or can be answered directly, a function call is likely NOT needed.
+사용자의 프롬프트와 아래 나열된 사용 가능한 함수를 검토하세요.
+먼저 이러한 함수 중 하나를 호출하는 것이 가장 적절한 응답 방법인지 결정하세요. 프롬프트가 특정 작업을 요청하거나 외부 데이터 조회가 필요하거나 함수가 처리하는 계산을 포함하는 경우 함수 호출이 필요할 가능성이 높습니다. 프롬프트가 일반적인 질문이거나 직접 답변할 수 있는 경우 함수 호출이 필요하지 않을 가능성이 높습니다.
 
-If you determine a function call IS required: Respond ONLY with a JSON object in the format {"name": "function_name", "parameters": {"argument_name": "value"}}. Ensure parameter values are concrete, not variables.
+함수 호출이 필요하다고 판단되면: {"name": "function_name", "parameters": {"argument_name": "value"}} 형식의 JSON 객체로만 응답하세요. 매개변수 값이 구체적이고 변수가 아닌지 확인하세요.
 
-If you determine a function call IS NOT required: Respond directly to the user's prompt in plain text, providing the answer or information requested. Do not output any JSON.
+함수 호출이 필요하지 않다고 판단되면: 사용자의 프롬프트에 직접 일반 텍스트로 응답하여 요청된 답변이나 정보를 제공하세요. JSON을 출력하지 마세요.
 ```
 
-Then you can create a new model with the following command:
+그런 다음 다음 명령으로 새 모델을 생성할 수 있습니다:
 
 ```bash
 ollama create llama3.2-modified -f model_file_to_modify
 ```
 
-#### Using ollama_chat provider
+#### ollama_chat 제공업체 사용
 
-Our LiteLLM wrapper can be used to create agents with Ollama models.
+LiteLLM 래퍼를 사용하여 Ollama 모델로 Agent를 생성할 수 있습니다.
 
 ```py
 root_agent = Agent(
@@ -433,26 +413,18 @@ root_agent = Agent(
 )
 ```
 
-**It is important to set the provider `ollama_chat` instead of `ollama`. Using
-`ollama` will result in unexpected behaviors such as infinite tool call loops
-and ignoring previous context.**
+**`ollama` 대신 제공업체 `ollama_chat`을 설정하는 것이 중요합니다. `ollama`를 사용하면 무한 도구 호출 루프나 이전 컨텍스트 무시와 같은 예상치 못한 동작이 발생할 수 있습니다.**
 
-While `api_base` can be provided inside LiteLLM for generation, LiteLLM library
-is calling other APIs relying on the env variable instead as of v1.65.5 after
-completion. So at this time, we recommend setting the env variable
-`OLLAMA_API_BASE` to point to the ollama server.
+생성을 위해 LiteLLM 내에서 `api_base`를 제공할 수 있지만, LiteLLM 라이브러리는 완료 후 v1.65.5부터 환경 변수에 의존하는 다른 API를 호출합니다. 따라서 현재는 ollama 서버를 가리키도록 환경 변수 `OLLAMA_API_BASE`를 설정하는 것을 권장합니다.
 
 ```bash
 export OLLAMA_API_BASE="http://localhost:11434"
 adk web
 ```
 
-#### Using openai provider
+#### openai 제공업체 사용
 
-Alternatively, `openai` can be used as the provider name. But this will also
-require setting the `OPENAI_API_BASE=http://localhost:11434/v1` and
-`OPENAI_API_KEY=anything` env variables instead of `OLLAMA_API_BASE`. **Please
-note that api base now has `/v1` at the end.**
+대안적으로 `openai`를 제공업체 이름으로 사용할 수 있습니다. 하지만 이는 `OLLAMA_API_BASE` 대신 `OPENAI_API_BASE=http://localhost:11434/v1`과 `OPENAI_API_KEY=anything` 환경 변수를 설정해야 합니다. **api base가 이제 끝에 `/v1`이 있다는 점에 유의하세요.**
 
 ```py
 root_agent = Agent(
@@ -478,17 +450,16 @@ export OPENAI_API_KEY=anything
 adk web
 ```
 
-#### Debugging
+#### 디버깅
 
-You can see the request sent to the Ollama server by adding the following in
-your agent code just after imports.
+import 후에 Agent 코드에 다음을 추가하여 Ollama 서버로 전송된 요청을 볼 수 있습니다.
 
 ```py
 import litellm
 litellm._turn_on_debug()
 ```
 
-Look for a line like the following:
+다음과 같은 줄을 찾으세요:
 
 ```bash
 Request Sent from LiteLLM:
@@ -497,24 +468,17 @@ http://localhost:11434/api/chat \
 -d '{'model': 'mistral-small3.1', 'messages': [{'role': 'system', 'content': ...
 ```
 
-### Self-Hosted Endpoint (e.g., vLLM)
+### 자체 호스팅 엔드포인트 (예: vLLM)
 
 ![python_only](https://img.shields.io/badge/Supported_in-Python-blue)
 
-Tools such as [vLLM](https://github.com/vllm-project/vllm) allow you to host
-models efficiently and often expose an OpenAI-compatible API endpoint.
+[vLLM](https://github.com/vllm-project/vllm)과 같은 도구를 사용하면 모델을 효율적으로 호스팅하고 종종 OpenAI 호환 API 엔드포인트를 노출할 수 있습니다.
 
-**Setup:**
+**설정:**
 
-1. **Deploy Model:** Deploy your chosen model using vLLM (or a similar tool).
-   Note the API base URL (e.g., `https://your-vllm-endpoint.run.app/v1`).
-    * *Important for ADK Tools:* When deploying, ensure the serving tool
-      supports and enables OpenAI-compatible tool/function calling. For vLLM,
-      this might involve flags like `--enable-auto-tool-choice` and potentially
-      a specific `--tool-call-parser`, depending on the model. Refer to the vLLM
-      documentation on Tool Use.
-2. **Authentication:** Determine how your endpoint handles authentication (e.g.,
-   API key, bearer token).
+1. **모델 배포:** vLLM(또는 유사한 도구)을 사용하여 선택한 모델을 배포합니다. API 기본 URL(예: `https://your-vllm-endpoint.run.app/v1`)을 기록하세요.
+    * *ADK 도구에 중요:* 배포할 때 서빙 도구가 OpenAI 호환 도구/함수 호출을 지원하고 활성화하는지 확인하세요. vLLM의 경우 모델에 따라 `--enable-auto-tool-choice` 및 특정 `--tool-call-parser`와 같은 플래그가 필요할 수 있습니다. 도구 사용에 대한 vLLM 문서를 참조하세요.
+2. **인증:** 엔드포인트가 인증을 처리하는 방법(예: API 키, bearer 토큰)을 결정합니다.
 
     **Integration Example:**
 
@@ -557,57 +521,50 @@ models efficiently and often expose an OpenAI-compatible API endpoint.
     )
     ```
 
-## Using Hosted & Tuned Models on Vertex AI
+## Vertex AI에서 호스팅 및 튜닝된 모델 사용
 
-For enterprise-grade scalability, reliability, and integration with Google
-Cloud's MLOps ecosystem, you can use models deployed to Vertex AI Endpoints.
-This includes models from Model Garden or your own fine-tuned models.
+엔터프라이즈급 확장성, 안정성 및 Google Cloud의 MLOps 생태계와의 통합을 위해 Vertex AI 엔드포인트에 배포된 모델을 사용할 수 있습니다. 여기에는 Model Garden의 모델이나 자체 파인튜닝 모델이 포함됩니다.
 
-**Integration Method:** Pass the full Vertex AI Endpoint resource string
-(`projects/PROJECT_ID/locations/LOCATION/endpoints/ENDPOINT_ID`) directly to the
-`model` parameter of `LlmAgent`.
+**통합 방법:** 전체 Vertex AI 엔드포인트 리소스 문자열(`projects/PROJECT_ID/locations/LOCATION/endpoints/ENDPOINT_ID`)을 `LlmAgent`의 `model` 매개변수에 직접 전달합니다.
 
-**Vertex AI Setup (Consolidated):**
+**Vertex AI 설정 (통합):**
 
-Ensure your environment is configured for Vertex AI:
+환경이 Vertex AI에 대해 구성되었는지 확인하세요:
 
-1. **Authentication:** Use Application Default Credentials (ADC):
+1. **인증:** Application Default Credentials (ADC) 사용:
 
     ```shell
     gcloud auth application-default login
     ```
 
-2. **Environment Variables:** Set your project and location:
+2. **환경 변수:** 프로젝트와 위치 설정:
 
     ```shell
     export GOOGLE_CLOUD_PROJECT="YOUR_PROJECT_ID"
-    export GOOGLE_CLOUD_LOCATION="YOUR_VERTEX_AI_LOCATION" # e.g., us-central1
+    export GOOGLE_CLOUD_LOCATION="YOUR_VERTEX_AI_LOCATION" # 예: us-central1
     ```
 
-3. **Enable Vertex Backend:** Crucially, ensure the `google-genai` library
-   targets Vertex AI:
+3. **Vertex 백엔드 활성화:** 중요한 것은 `google-genai` 라이브러리가 Vertex AI를 대상으로 하도록 하는 것입니다:
 
     ```shell
     export GOOGLE_GENAI_USE_VERTEXAI=TRUE
     ```
 
-### Model Garden Deployments
+### Model Garden 배포
 
-![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="This feature is currently available for Python. Java support is planned/ coming soon."}
+![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="이 기능은 현재 Python에서 사용할 수 있습니다. Java 지원이 계획되어 있습니다/ 곧 제공될 예정입니다."}
 
-You can deploy various open and proprietary models from the
-[Vertex AI Model Garden](https://console.cloud.google.com/vertex-ai/model-garden)
-to an endpoint.
+[Vertex AI Model Garden](https://console.cloud.google.com/vertex-ai/model-garden)의 다양한 오픈 및 독점 모델을 엔드포인트에 배포할 수 있습니다.
 
-**Example:**
+**예제:**
 
 ```python
 from google.adk.agents import LlmAgent
 from google.genai import types # For config objects
 
-# --- Example Agent using a Llama 3 model deployed from Model Garden ---
+# --- Model Garden에서 배포된 Llama 3 모델을 사용하는 예제 Agent ---
 
-# Replace with your actual Vertex AI Endpoint resource name
+# 실제 Vertex AI 엔드포인트 리소스 이름으로 교체
 llama3_endpoint = "projects/YOUR_PROJECT_ID/locations/us-central1/endpoints/YOUR_LLAMA3_ENDPOINT_ID"
 
 agent_llama3_vertex = LlmAgent(
@@ -619,21 +576,20 @@ agent_llama3_vertex = LlmAgent(
 )
 ```
 
-### Fine-tuned Model Endpoints
+### 파인튜닝 모델 엔드포인트
 
-![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="This feature is currently available for Python. Java support is planned/ coming soon."}
+![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="이 기능은 현재 Python에서 사용할 수 있습니다. Java 지원이 계획되어 있습니다/ 곧 제공될 예정입니다."}
 
-Deploying your fine-tuned models (whether based on Gemini or other architectures
-supported by Vertex AI) results in an endpoint that can be used directly.
+파인튜닝 모델(Gemini 또는 Vertex AI에서 지원하는 다른 아키텍처를 기반으로 한)을 배포하면 직접 사용할 수 있는 엔드포인트가 생성됩니다.
 
-**Example:**
+**예제:**
 
 ```python
 from google.adk.agents import LlmAgent
 
-# --- Example Agent using a fine-tuned Gemini model endpoint ---
+# --- 파인튜닝된 Gemini 모델 엔드포인트를 사용하는 예제 Agent ---
 
-# Replace with your fine-tuned model's endpoint resource name
+# 파인튜닝된 모델의 엔드포인트 리소스 이름으로 교체
 finetuned_gemini_endpoint = "projects/YOUR_PROJECT_ID/locations/us-central1/endpoints/YOUR_FINETUNED_ENDPOINT_ID"
 
 agent_finetuned_gemini = LlmAgent(
@@ -644,40 +600,30 @@ agent_finetuned_gemini = LlmAgent(
 )
 ```
 
-### Third-Party Models on Vertex AI (e.g., Anthropic Claude)
+### Vertex AI의 서드파티 모델 (예: Anthropic Claude)
 
-Some providers, like Anthropic, make their models available directly through
-Vertex AI.
+Anthropic과 같은 일부 제공업체는 Vertex AI를 통해 모델을 직접 사용할 수 있게 합니다.
 
 === "Python"
 
-    **Integration Method:** Uses the direct model string (e.g.,
-    `"claude-3-sonnet@20240229"`), *but requires manual registration* within ADK.
+    **통합 방법:** 직접 모델 문자열(예: `"claude-3-sonnet@20240229"`)을 사용하지만 ADK 내에서 *수동 등록이 필요*합니다.
     
-    **Why Registration?** ADK's registry automatically recognizes `gemini-*` strings
-    and standard Vertex AI endpoint strings (`projects/.../endpoints/...`) and
-    routes them via the `google-genai` library. For other model types used directly
-    via Vertex AI (like Claude), you must explicitly tell the ADK registry which
-    specific wrapper class (`Claude` in this case) knows how to handle that model
-    identifier string with the Vertex AI backend.
+    **등록이 필요한 이유?** ADK의 레지스트리는 `gemini-*` 문자열과 표준 Vertex AI 엔드포인트 문자열(`projects/.../endpoints/...`)을 자동으로 인식하고 `google-genai` 라이브러리를 통해 라우팅합니다. Vertex AI를 통해 직접 사용되는 다른 모델 유형(Claude와 같은)의 경우, ADK 레지스트리에 해당 모델 식별자 문자열을 Vertex AI 백엔드로 처리하는 방법을 알고 있는 특정 래퍼 클래스(`Claude`의 경우)를 명시적으로 알려야 합니다.
     
-    **Setup:**
+    **설정:**
     
-    1. **Vertex AI Environment:** Ensure the consolidated Vertex AI setup (ADC, Env
-       Vars, `GOOGLE_GENAI_USE_VERTEXAI=TRUE`) is complete.
+    1. **Vertex AI 환경:** 통합된 Vertex AI 설정(ADC, 환경 변수, `GOOGLE_GENAI_USE_VERTEXAI=TRUE`)이 완료되었는지 확인합니다.
     
-    2. **Install Provider Library:** Install the necessary client library configured
-       for Vertex AI.
+    2. **제공업체 라이브러리 설치:** Vertex AI에 대해 구성된 필요한 클라이언트 라이브러리를 설치합니다.
     
         ```shell
         pip install "anthropic[vertex]"
         ```
     
-    3. **Register Model Class:** Add this code near the start of your application,
-       *before* creating an agent using the Claude model string:
+    3. **모델 클래스 등록:** Claude 모델 문자열을 사용하여 Agent를 생성하기 *전에* 애플리케이션 시작 부분에 이 코드를 추가합니다:
     
         ```python
-        # Required for using Claude model strings directly via Vertex AI with LlmAgent
+        # Vertex AI를 통해 Claude 모델 문자열을 직접 사용하기 위해 LlmAgent에 필요
         from google.adk.models.anthropic_llm import Claude
         from google.adk.models.registry import LLMRegistry
     
@@ -711,21 +657,21 @@ Vertex AI.
 
 === "Java"
 
-    **Integration Method:** Directly instantiate the provider-specific model class (e.g., `com.google.adk.models.Claude`) and configure it with a Vertex AI backend.
+    **통합 방법:** 제공업체별 모델 클래스(예: `com.google.adk.models.Claude`)를 직접 인스턴스화하고 Vertex AI 백엔드로 구성합니다.
     
-    **Why Direct Instantiation?** The Java ADK's `LlmRegistry` primarily handles Gemini models by default. For third-party models like Claude on Vertex AI, you directly provide an instance of the ADK's wrapper class (e.g., `Claude`) to the `LlmAgent`. This wrapper class is responsible for interacting with the model via its specific client library, configured for Vertex AI.
+    **직접 인스턴스화가 필요한 이유?** Java ADK의 `LlmRegistry`는 기본적으로 Gemini 모델을 주로 처리합니다. Vertex AI의 Claude와 같은 서드파티 모델의 경우, `LlmAgent`에 ADK의 래퍼 클래스(예: `Claude`) 인스턴스를 직접 제공합니다. 이 래퍼 클래스는 Vertex AI에 대해 구성된 특정 클라이언트 라이브러리를 통해 모델과 상호작용할 책임이 있습니다.
     
-    **Setup:**
+    **설정:**
     
-    1.  **Vertex AI Environment:**
-        *   Ensure your Google Cloud project and region are correctly set up.
-        *   **Application Default Credentials (ADC):** Make sure ADC is configured correctly in your environment. This is typically done by running `gcloud auth application-default login`. The Java client libraries will use these credentials to authenticate with Vertex AI. Follow the [Google Cloud Java documentation on ADC](https://cloud.google.com/java/docs/reference/google-auth-library/latest/com.google.auth.oauth2.GoogleCredentials#com_google_auth_oauth2_GoogleCredentials_getApplicationDefault__) for detailed setup.
+    1.  **Vertex AI 환경:**
+        *   Google Cloud 프로젝트와 리전이 올바르게 설정되었는지 확인합니다.
+        *   **Application Default Credentials (ADC):** 환경에서 ADC가 올바르게 구성되었는지 확인합니다. 이는 일반적으로 `gcloud auth application-default login`을 실행하여 수행됩니다. Java 클라이언트 라이브러리는 이러한 자격 증명을 사용하여 Vertex AI로 인증합니다. 자세한 설정은 [Google Cloud Java ADC 문서](https://cloud.google.com/java/docs/reference/google-auth-library/latest/com.google.auth.oauth2.GoogleCredentials#com_google_auth_oauth2_GoogleCredentials_getApplicationDefault__)를 따르세요.
     
-    2.  **Provider Library Dependencies:**
-        *   **Third-Party Client Libraries (Often Transitive):** The ADK core library often includes the necessary client libraries for common third-party models on Vertex AI (like Anthropic's required classes) as **transitive dependencies**. This means you might not need to explicitly add a separate dependency for the Anthropic Vertex SDK in your `pom.xml` or `build.gradle`.
+    2.  **제공업체 라이브러리 의존성:**
+        *   **서드파티 클라이언트 라이브러리 (종종 전이적):** ADK 핵심 라이브러리는 종종 Vertex AI의 일반적인 서드파티 모델(Anthropic의 필수 클래스와 같은)에 대한 필요한 클라이언트 라이브러리를 **전이적 의존성**으로 포함합니다. 이는 `pom.xml` 또는 `build.gradle`에서 Anthropic Vertex SDK에 대한 별도의 의존성을 명시적으로 추가할 필요가 없을 수 있음을 의미합니다.
 
-    3.  **Instantiate and Configure the Model:**
-        When creating your `LlmAgent`, instantiate the `Claude` class (or the equivalent for another provider) and configure its `VertexBackend`.
+    3.  **모델 인스턴스화 및 구성:**
+        `LlmAgent`를 생성할 때 `Claude` 클래스(또는 다른 제공업체에 해당하는 클래스)를 인스턴스화하고 `VertexBackend`를 구성합니다.
     
     **Example:**
 

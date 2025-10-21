@@ -31,15 +31,19 @@ from google.adk.agents import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig
 from google.genai import types
 
+from langfuse import get_client, observe
+from langfuse.media import LangfuseMedia
+
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from google_search_agent.agent import root_agent
+from google_search_agent.langfuse import setup_langfuse
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
-
+setup_langfuse()
 #
 # ADK Streaming
 #
@@ -83,9 +87,27 @@ async def start_agent_session(user_id, is_audio=False):
     )
     return live_events, live_request_queue
 
+from pydub import AudioSegment
+import io
 
+def pcm_to_mp3(pcm_data: bytes) -> bytes:
+    """PCM을 MP3로 변환"""
+    audio = AudioSegment(
+        data=pcm_data,
+        sample_width=2,  # 16-bit
+        frame_rate=16000,  # 16kHz (Gemini 기본값)
+        channels=1  # mono
+    )
+    buffer = io.BytesIO()
+    audio.export(buffer, format="mp3", bitrate="128k")
+    return buffer.getvalue()
+
+@observe(name="agent_to_client_sse")
 async def agent_to_client_sse(live_events):
     """Agent to client communication via SSE"""
+    langfuse = get_client()
+    audio_buffer = bytearray()  # 오디오 데이터 버퍼
+    
     async for event in live_events:
         # If the turn complete or interrupted, send it
         if event.turn_complete or event.interrupted:
@@ -94,7 +116,24 @@ async def agent_to_client_sse(live_events):
                 "interrupted": event.interrupted,
             }
             yield f"data: {json.dumps(message)}\n\n"
-            print(f"[AGENT TO CLIENT]: {message}")
+            # print(f"[AGENT TO CLIENT]: {message}")
+
+            # 버퍼에 오디오가 있으면 먼저 전송
+            if audio_buffer:
+                mp3_data = pcm_to_mp3(bytes(audio_buffer))
+                # audio_message = {
+                #     "mime_type": "audio/pcm",
+                #     "data": base64.b64encode(audio_buffer).decode("ascii")
+                # }
+                
+                with langfuse.start_as_current_span(name="audio-span") as span:
+                    audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
+                    span.update_trace(metadata={"document": audio_media})
+                
+                # yield f"data: {json.dumps(audio_message)}\n\n"
+                print(f"[AGENT TO CLIENT]: buffered audio: {len(audio_buffer)} bytes")
+                audio_buffer.clear()
+
             continue
 
         # Read the Content and its first Part
@@ -109,12 +148,27 @@ async def agent_to_client_sse(live_events):
         if is_audio:
             audio_data = part.inline_data and part.inline_data.data
             if audio_data:
+                # mp3_data = pcm_to_mp3(audio_data)
                 message = {
                     "mime_type": "audio/pcm",
                     "data": base64.b64encode(audio_data).decode("ascii")
                 }
+                # Create a span using a context manager
+                # with langfuse.start_as_current_span(name="audio-span") as span:
+                #     # Your processing logic here
+                #     # span.update(output="Processing complete")
+                #     audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
+                #     # Update the current trace with the media file
+                #     span.update_trace(
+                #         metadata={"document": audio_media}
+                #     )
+ 
                 yield f"data: {json.dumps(message)}\n\n"
                 print(f"[AGENT TO CLIENT]: audio/pcm: {len(audio_data)} bytes.")
+                # print(f"[AGENT TO CLIENT]: message: {json.dumps(message)}")
+
+                audio_buffer.extend(audio_data)
+                print(f"[BUFFER]: accumulated {len(audio_buffer)} bytes")
                 continue
 
         # If it's text and a parial text, send it
@@ -154,6 +208,7 @@ async def root():
     return FileResponse(os.path.join(STATIC_DIR, "index.html"))
 
 
+@observe(name="sse_endpoint")
 @app.get("/events/{user_id}")
 async def sse_endpoint(user_id: int, is_audio: str = "false"):
     """SSE endpoint for agent to client communication"""
@@ -173,6 +228,7 @@ async def sse_endpoint(user_id: int, is_audio: str = "false"):
             del active_sessions[user_id_str]
         print(f"Client #{user_id} disconnected from SSE")
 
+    @observe(name="event_generator")
     async def event_generator():
         try:
             async for data in agent_to_client_sse(live_events):
@@ -218,7 +274,9 @@ async def send_message_endpoint(user_id: int, request: Request):
     elif mime_type == "audio/pcm":
         decoded_data = base64.b64decode(data)
         live_request_queue.send_realtime(Blob(data=decoded_data, mime_type=mime_type))
+        # 유저 보이스 오디오 전송 
         print(f"[CLIENT TO AGENT]: audio/pcm: {len(decoded_data)} bytes")
+        # print(f"[CLIENT TO AGENT]: decoded_data: {decoded_data}")
     else:
         return {"error": f"Mime type not supported: {mime_type}"}
 

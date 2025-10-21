@@ -1,0 +1,44 @@
+# Local Development Environment Configuration
+# This file contains environment variables for local development
+
+# Application
+APP_NAME=mtpl-streaming-local
+
+# Agent Configuration
+AGENT_APP_NAME=demo_app_local
+
+# Speech Configuration
+SPEECH_VOICE_NAME=Fenrir
+SPEECH_LANGUAGE_CODE=ko-KR
+
+# CORS Configuration
+CORS_ALLOW_ORIGINS=["http://localhost:8000", "http://localhost:8080", "http://localhost:5173"]
+
+# Logging Configuration
+LOG_LEVEL=INFO
+
+# Agent
+CHAT_AGENT=variant_2
+SUPERVISOR_AGENT=variant_1
+
+# Model Configuration
+SPEECH_TO_SPEECH_MODEL_ON_VERTEXAI=gemini-live-2.5-flash
+SPEECH_TO_SPEECH_MODEL_ON_AISTUDIO=gemini-live-2.5-flash-preview
+TEXT_TO_TEXT_MODEL_ON_VERTEXAI=gemini-2.5-flash
+TEXT_TO_TEXT_MODEL_ON_AISTUDIO=gemini-2.5-flash
+THINKING_BUDGET=1000
+
+# Langfuse Configuration
+USE_LANGFUSE=True
+
+# Google Cloud configuration
+GOOGLE_CLOUD_PROJECT_NUMBER=134040239977
+GOOGLE_CLOUD_LOCATION=asia-northeast3
+
+# Vertex AI Endpoint configuration
+VERTEX_ENDPOINT_ID=8565543026049417216
+
+# Vector Search configuration
+VECTOR_SEARCH_API_ENDPOINT=429417220.asia-northeast3-134040239977.vdb.vertexai.goog
+VECTOR_SEARCH_INDEX_ENDPOINT=projects/134040239977/locations/asia-northeast3/indexEndpoints/2837232580871323648
+VECTOR_SEARCH_DEPLOYED_INDEX_ID=contents_emb_1760685695063

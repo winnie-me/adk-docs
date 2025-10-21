@@ -1,197 +1,149 @@
-# Deploy to Vertex AI Agent Engine
+# Vertex AI Agent Engine에 배포
 
-![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="Vertex AI Agent Engine currently supports only Python."}
+![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="Vertex AI Agent Engine은 현재 Python만 지원합니다."}
 
-[Agent Engine](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview)
-is a fully managed Google Cloud service enabling developers to deploy, manage,
-and scale AI agents in production. Agent Engine handles the infrastructure to
-scale agents in production so you can focus on creating intelligent and
-impactful applications. This guide provides an accelerated deployment
-instruction set for when you want to deploy an ADK project quickly, and a
-standard, step-by-step set of instructions for when you want to carefully manage
-deploying an agent to Agent Engine.
+## 요약
 
-## Accelerated deployment
+[Agent Engine](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview)은 개발자가 프로덕션에서 AI 에이전트를 배포, 관리, 확장할 수 있게 해주는 완전 관리형 Google Cloud 서비스입니다. Agent Engine은 프로덕션에서 에이전트를 확장하기 위한 인프라를 처리하므로 지능적이고 영향력 있는 애플리케이션 생성에 집중할 수 있습니다.
 
-This section describes how to perform a deployment using the
-[Agent Starter Pack](https://github.com/GoogleCloudPlatform/agent-starter-pack)
-(ASP) and the ADK command line interface (CLI) tool. This approach uses the ASP
-tool to apply a project template to your existing project, add deployment
-artifacts, and prepare your agent project for deployment. These instructions
-show you how to use ASP to provision a Google Cloud project with services needed
-for deploying your ADK project, as follows:
+**주요 배포 방법:**
+- **가속 배포**: Agent Starter Pack (ASP)과 ADK CLI 도구를 사용한 빠른 배포
+- **표준 배포**: 단계별 세부 배포 관리
 
--   [Prerequisites](#prerequisites-ad): Setup Google Cloud
-    account, a project, and install required software.
--   [Prepare your ADK project](#prepare-ad): Modify your
-    existing ADK project files to get ready for deployment.
--   [Connect to your Google Cloud project](#connect-ad):
-    Connect your development environment to Google Cloud and your Google Cloud
-    project.
--   [Deploy your ADK project](#deploy-ad):  Provision
-    required services in your Google Cloud project and upload your ADK project code.
+**가속 배포 단계:**
+1. 사전 요구사항 설정 (Google Cloud 계정, 프로젝트, Python 환경)
+2. ADK 프로젝트 준비 (ASP enhance 명령어 사용)
+3. Google Cloud 프로젝트 연결
+4. Agent Engine에 배포 (make 명령어 사용)
 
-For information on testing a deployed agent, see [Test deployed agent](#test-deployment).
-For more information on using Agent Starter Pack and its command line tools,
-see the
-[CLI reference](https://googlecloudplatform.github.io/agent-starter-pack/cli/enhance.html)
-and
-[Development guide](https://googlecloudplatform.github.io/agent-starter-pack/guide/development-guide.html).
+**표준 배포 단계:**
+1. Vertex AI 초기화
+2. AdkApp으로 에이전트 래핑
+3. 로컬 테스트 (선택사항)
+4. Agent Engine에 배포 (Python SDK 또는 ADK CLI 사용)
+
+**테스트 방법:**
+- REST 호출을 통한 테스트
+- Python SDK를 통한 테스트
+- 멀티모달 쿼리 지원
+
+## Vertex AI Agent Engine에 배포
+
+## 가속 배포
+
+이 섹션은 [Agent Starter Pack](https://github.com/GoogleCloudPlatform/agent-starter-pack) (ASP)과 ADK 명령줄 인터페이스 (CLI) 도구를 사용하여 배포를 수행하는 방법을 설명합니다. 이 접근 방식은 ASP 도구를 사용하여 기존 프로젝트에 프로젝트 템플릿을 적용하고, 배포 아티팩트를 추가하며, 에이전트 프로젝트를 배포할 준비를 합니다. 다음 지침은 ADK 프로젝트를 배포하는 데 필요한 서비스로 Google Cloud 프로젝트를 프로비저닝하기 위해 ASP를 사용하는 방법을 보여줍니다:
+
+-   [사전 요구사항](#prerequisites-ad): Google Cloud 계정, 프로젝트 설정 및 필요한 소프트웨어 설치
+-   [ADK 프로젝트 준비](#prepare-ad): 배포 준비를 위해 기존 ADK 프로젝트 파일 수정
+-   [Google Cloud 프로젝트 연결](#connect-ad): 개발 환경을 Google Cloud 및 Google Cloud 프로젝트에 연결
+-   [ADK 프로젝트 배포](#deploy-ad): Google Cloud 프로젝트에서 필요한 서비스를 프로비저닝하고 ADK 프로젝트 코드 업로드
+
+배포된 에이전트 테스트에 대한 정보는 [배포된 에이전트 테스트](#test-deployment)를 참조하세요.
+Agent Starter Pack과 명령줄 도구 사용에 대한 자세한 정보는 [CLI 참조](https://googlecloudplatform.github.io/agent-starter-pack/cli/enhance.html)와 [개발 가이드](https://googlecloudplatform.github.io/agent-starter-pack/guide/development-guide.html)를 참조하세요.
 
 
-### Prerequisites {#prerequisites-ad}
+### 사전 요구사항 {#prerequisites-ad}
 
-You need the following resources configured to use this deployment path:
+이 배포 경로를 사용하려면 다음 리소스가 구성되어 있어야 합니다:
 
--   **Google Cloud account**, with administrator access to:
--   **Google Cloud Project**: An empty Google Cloud project with
-    [billing enabled](https://cloud.google.com/billing/docs/how-to/modify-project).
-    For information on creating projects, see
-    [Creating and managing projects](https://cloud.google.com/resource-manager/docs/creating-managing-projects).
--   **Python Environment**: A Python version between 3.9 and 3.13.
--   **UV Tool:** Manage Python development environment and running ASP
-    tools. For installation details, see 
-    [Install UV](https://docs.astral.sh/uv/getting-started/installation/).
--   **Google Cloud CLI tool**: The gcloud command line interface. For
-    installation details, see
-    [Google Cloud Command Line Interface](https://cloud.google.com/sdk/docs/install).
--   **Make tool**: Build automation tool. This tool is part of most
-    Unix-based systems, for installation details, see the 
-    [Make tool](https://www.gnu.org/software/make/) documentation.
--   **Terraform**: Infrastructure and services deployment on Google Cloud.
-    For installation details, see 
-    [Install Terraform](https://developer.hashicorp.com/terraform/install).
+-   **Google Cloud 계정**, 다음에 대한 관리자 액세스 권한:
+-   **Google Cloud 프로젝트**: [결제가 활성화된](https://cloud.google.com/billing/docs/how-to/modify-project) 빈 Google Cloud 프로젝트입니다.
+    프로젝트 생성에 대한 정보는 [프로젝트 생성 및 관리](https://cloud.google.com/resource-manager/docs/creating-managing-projects)를 참조하세요.
+-   **Python 환경**: 3.9와 3.13 사이의 Python 버전입니다.
+-   **UV 도구:** Python 개발 환경 관리 및 ASP 도구 실행. 설치 세부사항은 [UV 설치](https://docs.astral.sh/uv/getting-started/installation/)를 참조하세요.
+-   **Google Cloud CLI 도구**: gcloud 명령줄 인터페이스입니다. 설치 세부사항은 [Google Cloud 명령줄 인터페이스](https://cloud.google.com/sdk/docs/install)를 참조하세요.
+-   **Make 도구**: 빌드 자동화 도구입니다. 이 도구는 대부분의 Unix 기반 시스템의 일부이며, 설치 세부사항은 [Make 도구](https://www.gnu.org/software/make/) 문서를 참조하세요.
+-   **Terraform**: Google Cloud에서 인프라 및 서비스 배포. 설치 세부사항은 [Terraform 설치](https://developer.hashicorp.com/terraform/install)를 참조하세요.
 
-### Prepare your ADK project {#prepare-ad}
+### ADK 프로젝트 준비 {#prepare-ad}
 
-When you deploy an ADK project to Agent Engine, you need some additional files
-to support the deployment operation. The following ASP command backs up your
-project and then adds files to your project for deployment purposes.
+ADK 프로젝트를 Agent Engine에 배포할 때 배포 작업을 지원하기 위해 몇 가지 추가 파일이 필요합니다. 다음 ASP 명령어는 프로젝트를 백업한 다음 배포 목적으로 프로젝트에 파일을 추가합니다.
 
-These instructions assume you have an existing ADK project that you are modifying
-for deployment. If you do not have an ADK project, or want to use a test
-project, complete the Python
-[Quickstart](/adk-docs/get-started/quickstart/) guide,
-which creates a
-[multi_tool_agent](https://github.com/google/adk-docs/tree/main/examples/python/snippets/get-started/multi_tool_agent)
-project. The following instructions use the `multi_tool_agent` project as an
-example.
+이 지침은 배포를 위해 수정 중인 기존 ADK 프로젝트가 있다고 가정합니다. ADK 프로젝트가 없거나 테스트 프로젝트를 사용하려면 Python [빠른 시작](/adk-docs/get-started/quickstart/) 가이드를 완료하세요. 이 가이드는 [multi_tool_agent](https://github.com/google/adk-docs/tree/main/examples/python/snippets/get-started/multi_tool_agent) 프로젝트를 생성합니다. 다음 지침은 `multi_tool_agent` 프로젝트를 예시로 사용합니다.
 
-To prepare your ADK project for deployment to Agent Engine:
+Agent Engine에 배포하기 위해 ADK 프로젝트를 준비하려면:
 
-1.  In a terminal window of your development environment, navigate to the
-    root directory of your project, for example:
+1.  개발 환경의 터미널 창에서 프로젝트의 루트 디렉토리로 이동합니다. 예:
 
     ```shell
     cd multi_tool_agent/
     ```
 
-1.  Run the ASP `enhance` command to add the needed files required for
-    deployment into your project.
+1.  배포에 필요한 파일을 프로젝트에 추가하기 위해 ASP `enhance` 명령어를 실행합니다.
 
     ```shell
     uvx agent-starter-pack enhance --adk -d agent_engine
     ```
 
-1.  Follow the instructions from the ASP tool. In general, you can accept
-    the default answers to all questions. However for the **GCP region**, 
-    option, make sure you select one of the 
-    [supported regions for Agent Engine](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview#supported-regions).
+1.  ASP 도구의 지침을 따릅니다. 일반적으로 모든 질문에 대해 기본 답변을 수락할 수 있습니다. 그러나 **GCP 지역** 옵션의 경우 [Agent Engine 지원 지역](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview#supported-regions) 중 하나를 선택했는지 확인하세요.
 
-When you successfully complete this process, the tool shows the following message:
+이 프로세스를 성공적으로 완료하면 도구가 다음 메시지를 표시합니다:
 
 ```
 > Success! Your agent project is ready.
 ```
 
-!!! tip "Note"
-    The ASP tool may show a reminder to connect to Google Cloud while
-    running, but that connection is *not required* at this stage.
+!!! tip "참고"
+    ASP 도구는 실행 중에 Google Cloud에 연결하라는 알림을 표시할 수 있지만, 이 단계에서는 해당 연결이 *필요하지 않습니다*.
 
-For more information about the changes ASP makes to your ADK project, see
-[Changes to your ADK project](#adk-asp-changes).
+ASP가 ADK 프로젝트에 대한 변경사항에 대한 자세한 정보는 [ADK 프로젝트 변경사항](#adk-asp-changes)을 참조하세요.
 
-### Connect to your Google Cloud project {#connect-ad}
+### Google Cloud 프로젝트에 연결 {#connect-ad}
 
-Before you deploy your ADK project, you must connect to Google Cloud and your
-project. After logging into your Google Cloud account, you should verify that
-your deployment target project is visible from your account and that it is
-configured as your current project.
+ADK 프로젝트를 배포하기 전에 Google Cloud와 프로젝트에 연결해야 합니다. Google Cloud 계정에 로그인한 후 배포 대상 프로젝트가 계정에서 보이는지 확인하고 현재 프로젝트로 구성되어 있는지 확인해야 합니다.
 
-To connect to Google Cloud and list your project:
+Google Cloud에 연결하고 프로젝트를 나열하려면:
 
-1.  In a terminal window of your development environment, login to your
-    Google Cloud account:
+1.  개발 환경의 터미널 창에서 Google Cloud 계정에 로그인합니다:
 
     ```shell
     gcloud auth application-default login
     ```
 
-1.  Set your target project using the Google Cloud Project ID:
+1.  Google Cloud 프로젝트 ID를 사용하여 대상 프로젝트를 설정합니다:
 
     ```shell
     gcloud config set project your-project-id-xxxxx
     ```
 
-1.  Verify your Google Cloud target project is set:
+1.  Google Cloud 대상 프로젝트가 설정되었는지 확인합니다:
 
     ```shell
     gcloud config get-value project
     ```
 
-Once you have successfully connected to Google Cloud and set your Cloud Project
-ID, you are ready to deploy your ADK project files to Agent Engine.
+Google Cloud에 성공적으로 연결하고 Cloud 프로젝트 ID를 설정하면 ADK 프로젝트 파일을 Agent Engine에 배포할 준비가 됩니다.
 
-### Deploy your ADK project {#deploy-ad}
+### ADK 프로젝트 배포 {#deploy-ad}
 
-When using the ASP tool, you deploy in stages. In the first stage, you run a
-`make` command that provisions the services needed to run your ADK workflow on
-Agent Engine. In the second stage, your project code is uploaded to the Agent
-Engine service and the agent project is executed.
+ASP 도구를 사용할 때는 단계별로 배포합니다. 첫 번째 단계에서는 Agent Engine에서 ADK 워크플로우를 실행하는 데 필요한 서비스를 프로비저닝하는 `make` 명령어를 실행합니다. 두 번째 단계에서는 프로젝트 코드가 Agent Engine 서비스에 업로드되고 에이전트 프로젝트가 실행됩니다.
 
-!!! warning "Important"
-    *Make sure your Google Cloud target deployment project is set as your ***current
-    project*** before performing these steps*. The `make backend` command uses
-    your currently set Google Cloud project when it performs a deployment. For
-    information on setting and checking your current project, see
-    [Connect to your Google Cloud project](#connect-ad).
+!!! warning "중요"
+    *이 단계를 수행하기 전에 Google Cloud 대상 배포 프로젝트가 ***현재 프로젝트***로 설정되어 있는지 확인하세요*. `make backend` 명령어는 배포를 수행할 때 현재 설정된 Google Cloud 프로젝트를 사용합니다. 현재 프로젝트 설정 및 확인에 대한 정보는 [Google Cloud 프로젝트에 연결](#connect-ad)을 참조하세요.
 
-To deploy your ADK project to Agent Engine in your Google Cloud project:
+Google Cloud 프로젝트에서 ADK 프로젝트를 Agent Engine에 배포하려면:
 
-1.  In a terminal window of your development environment, navigate to the
-    root directory of your project, for example:
+1.  개발 환경의 터미널 창에서 프로젝트의 루트 디렉토리로 이동합니다. 예:
     `cd multi_tool_agent/`
-1.  Provision a development environment, including logging, services accounts,
-    storage, and Vertex AI API by running the following ASP make command:
+1.  다음 ASP make 명령어를 실행하여 로깅, 서비스 계정, 스토리지, Vertex AI API를 포함한 개발 환경을 프로비저닝합니다:
 
     ```shell
     make setup-dev-env
     ```
 
-1.  Deploy the code from the updated local project into the Google Cloud
-development environment, by running the following ASP make command:
+1.  다음 ASP make 명령어를 실행하여 업데이트된 로컬 프로젝트의 코드를 Google Cloud 개발 환경에 배포합니다:
 
     ```shell
     make backend
     ```
 
-Once this process completes successfully, you should be able to interact with
-the agent running on Google Cloud Agent Engine. For details on testing the
-deployed agent, see the next section.
+이 프로세스가 성공적으로 완료되면 Google Cloud Agent Engine에서 실행 중인 에이전트와 상호작용할 수 있어야 합니다. 배포된 에이전트 테스트에 대한 세부사항은 다음 섹션을 참조하세요.
 
-Once this process completes successfully, you should be able to interact with
-the agent running on Google Cloud Agent Engine. For details on testing the
-deployed agent, see 
-[Test deployed agent](#test-deployment).
+이 프로세스가 성공적으로 완료되면 Google Cloud Agent Engine에서 실행 중인 에이전트와 상호작용할 수 있어야 합니다. 배포된 에이전트 테스트에 대한 세부사항은 [배포된 에이전트 테스트](#test-deployment)를 참조하세요.
 
-### Changes to your ADK project {#adk-asp-changes}
+### ADK 프로젝트 변경사항 {#adk-asp-changes}
 
-The ASP tools add more files to your project for deployment. The procedure
-below backs up your existing project files before modifying them. This guide
-uses the
-[multi_tool_agent](https://github.com/google/adk-docs/tree/main/examples/python/snippets/get-started/multi_tool_agent)
-project as a reference example. The original project has the following file
-structure to start with:
+ASP 도구는 배포를 위해 프로젝트에 더 많은 파일을 추가합니다. 아래 절차는 파일을 수정하기 전에 기존 프로젝트 파일을 백업합니다. 이 가이드는 [multi_tool_agent](https://github.com/google/adk-docs/tree/main/examples/python/snippets/get-started/multi_tool_agent) 프로젝트를 참조 예시로 사용합니다. 원본 프로젝트는 다음과 같은 파일 구조로 시작합니다:
 
 ```
 multi_tool_agent/
@@ -200,89 +152,76 @@ multi_tool_agent/
 └─ .env
 ```
 
-After running the ASP enhance command to add Agent Engine deployment
-information, the new structure is as follows:
+Agent Engine 배포 정보를 추가하기 위해 ASP enhance 명령어를 실행한 후 새로운 구조는 다음과 같습니다:
 
 ```
 multi-tool-agent/
-├─ app/                 # Core application code
-│   ├─ agent.py         # Main agent logic
-│   ├─ agent_engine_app.py # Agent Engine application logic
-│   └─ utils/           # Utility functions and helpers
-├─ .cloudbuild/         # CI/CD pipeline configurations for Google Cloud Build
-├─ deployment/          # Infrastructure and deployment scripts
-├─ notebooks/           # Jupyter notebooks for prototyping and evaluation
-├─ tests/               # Unit, integration, and load tests
-├─ Makefile             # Makefile for common commands
-├─ GEMINI.md            # AI-assisted development guide
-└─ pyproject.toml       # Project dependencies and configuration
+├─ app/                 # 핵심 애플리케이션 코드
+│   ├─ agent.py         # 메인 에이전트 로직
+│   ├─ agent_engine_app.py # Agent Engine 애플리케이션 로직
+│   └─ utils/           # 유틸리티 함수 및 헬퍼
+├─ .cloudbuild/         # Google Cloud Build용 CI/CD 파이프라인 구성
+├─ deployment/          # 인프라 및 배포 스크립트
+├─ notebooks/           # 프로토타이핑 및 평가용 Jupyter 노트북
+├─ tests/               # 단위, 통합 및 부하 테스트
+├─ Makefile             # 일반 명령어용 Makefile
+├─ GEMINI.md            # AI 지원 개발 가이드
+└─ pyproject.toml       # 프로젝트 종속성 및 구성
 ```
 
-See the README.md file in your updated ADK project folder for more information.
-For more information on using Agent Starter Pack, see the
-[Development guide](https://googlecloudplatform.github.io/agent-starter-pack/guide/development-guide.html).
+자세한 정보는 업데이트된 ADK 프로젝트 폴더의 README.md 파일을 참조하세요.
+Agent Starter Pack 사용에 대한 자세한 정보는 [개발 가이드](https://googlecloudplatform.github.io/agent-starter-pack/guide/development-guide.html)를 참조하세요.
 
-## Standard deployment
+## 표준 배포
 
-This section describes how to perform a deployment to Agent Engine step-by-step.
-These instructions are more appropriate if you want to carefully manage your
-deployment settings, or are modifying an existing deployment with Agent Engine.
+이 섹션은 Agent Engine에 대한 배포를 단계별로 수행하는 방법을 설명합니다. 배포 설정을 신중하게 관리하거나 Agent Engine으로 기존 배포를 수정하려는 경우 이러한 지침이 더 적합합니다.
 
-### Prerequisites
+### 사전 요구사항
 
-These instructions assume you have already defined an ADK project. If you do not
-have an ADK project, see the instructions for creating a test project in
-[Define your agent](#define-your-agent).
+이 지침은 이미 ADK 프로젝트를 정의했다고 가정합니다. ADK 프로젝트가 없는 경우 [에이전트 정의](#define-your-agent)에서 테스트 프로젝트 생성 지침을 참조하세요.
 
-Before starting deployment procedure, ensure you have the following:
+배포 절차를 시작하기 전에 다음이 있는지 확인하세요:
 
-1.  **Google Cloud Project**: A Google Cloud project with the [Vertex AI API enabled](https://console.cloud.google.com/flows/enableapi?apiid=aiplatform.googleapis.com).
+1.  **Google Cloud 프로젝트**: [Vertex AI API가 활성화된](https://console.cloud.google.com/flows/enableapi?apiid=aiplatform.googleapis.com) Google Cloud 프로젝트입니다.
 
-2.  **Authenticated gcloud CLI**: You need to be authenticated with Google Cloud. Run the following command in your terminal:
+2.  **인증된 gcloud CLI**: Google Cloud에 인증되어 있어야 합니다. 터미널에서 다음 명령어를 실행하세요:
     ```shell
     gcloud auth application-default login
     ```
 
-3.  **Google Cloud Storage (GCS) Bucket**: Agent Engine requires a GCS bucket to stage your agent's code and dependencies for deployment. If you don't have a bucket, create one by following the instructions [here](https://cloud.google.com/storage/docs/creating-buckets).
+3.  **Google Cloud Storage (GCS) 버킷**: Agent Engine은 배포를 위해 에이전트의 코드와 종속성을 스테이징할 GCS 버킷이 필요합니다. 버킷이 없는 경우 [여기](https://cloud.google.com/storage/docs/creating-buckets)의 지침을 따라 생성하세요.
 
-4.  **Python Environment**: A Python version between 3.9 and 3.13.
+4.  **Python 환경**: 3.9와 3.13 사이의 Python 버전입니다.
 
-5.  **Install Vertex AI SDK**
+5.  **Vertex AI SDK 설치**
 
-    Agent Engine is part of the Vertex AI SDK for Python. For more information, you can review the [Agent Engine quickstart documentation](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/quickstart).
+    Agent Engine은 Python용 Vertex AI SDK의 일부입니다. 자세한 정보는 [Agent Engine 빠른 시작 문서](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/quickstart)를 검토할 수 있습니다.
 
     ```shell
     pip install google-cloud-aiplatform[adk,agent_engines]>=1.111
     ```
 
-### Define your agent {#define-your-agent}
+### 에이전트 정의 {#define-your-agent}
 
-These instructions assume you have an existing ADK project that you are modifying
-for deployment. If you do not have an ADK project, or want to use a test
-project, complete the Python
-[Quickstart](/adk-docs/get-started/quickstart/) guide,
-which creates a
-[multi_tool_agent](https://github.com/google/adk-docs/tree/main/examples/python/snippets/get-started/multi_tool_agent)
-project. The following instructions use the `multi_tool_agent` project as an
-example.
+이 지침은 배포를 위해 수정 중인 기존 ADK 프로젝트가 있다고 가정합니다. ADK 프로젝트가 없거나 테스트 프로젝트를 사용하려면 Python [빠른 시작](/adk-docs/get-started/quickstart/) 가이드를 완료하세요. 이 가이드는 [multi_tool_agent](https://github.com/google/adk-docs/tree/main/examples/python/snippets/get-started/multi_tool_agent) 프로젝트를 생성합니다. 다음 지침은 `multi_tool_agent` 프로젝트를 예시로 사용합니다.
 
-### Initialize Vertex AI
+### Vertex AI 초기화
 
-Next, initialize the Vertex AI SDK. This tells the SDK which Google Cloud project and region to use, and where to stage files for deployment.
+다음으로 Vertex AI SDK를 초기화합니다. 이는 SDK가 사용할 Google Cloud 프로젝트와 지역을 알려주고, 배포를 위해 파일을 스테이징할 위치를 지정합니다.
 
-!!! tip "For IDE Users"
-    You can place this initialization code in a separate `deploy.py` script along with the deployment logic for the following steps: 3 through 6.
+!!! tip "IDE 사용자를 위한 팁"
+    다음 단계 3-6의 배포 로직과 함께 이 초기화 코드를 별도의 `deploy.py` 스크립트에 배치할 수 있습니다.
 
 ```python title="deploy.py"
 import vertexai
-from agent import root_agent # modify this if your agent is not in agent.py
+from agent import root_agent # 에이전트가 agent.py에 없는 경우 수정하세요
 
-# TODO: Fill in these values for your project
+# TODO: 프로젝트에 맞게 이 값들을 채우세요
 PROJECT_ID = "your-gcp-project-id"
-LOCATION = "us-central1"  # For other options, see https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview#supported-regions
+LOCATION = "us-central1"  # 다른 옵션은 https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview#supported-regions 참조
 STAGING_BUCKET = "gs://your-gcs-bucket-name"
 
-# Initialize the Vertex AI SDK
+# Vertex AI SDK 초기화
 vertexai.init(
     project=PROJECT_ID,
     location=LOCATION,
@@ -290,14 +229,14 @@ vertexai.init(
 )
 ```
 
-### Prepare the agent for deployment
+### 배포를 위한 에이전트 준비
 
-To make your agent compatible with Agent Engine, you need to wrap it in an `AdkApp` object.
+에이전트를 Agent Engine과 호환되도록 하려면 `AdkApp` 객체로 래핑해야 합니다.
 
 ```python title="deploy.py"
 from vertexai import agent_engines
 
-# Wrap the agent in an AdkApp object
+# 에이전트를 AdkApp 객체로 래핑
 app = agent_engines.AdkApp(
     agent=root_agent,
     enable_tracing=True,
@@ -305,27 +244,27 @@ app = agent_engines.AdkApp(
 ```
 
 !!!info
-    When an AdkApp is deployed to Agent Engine, it automatically uses `VertexAiSessionService` for persistent, managed session state. This provides multi-turn conversational memory without any additional configuration. For local testing, the application defaults to a temporary, in-memory session service.
+    AdkApp이 Agent Engine에 배포되면 자동으로 영구적이고 관리되는 세션 상태를 위해 `VertexAiSessionService`를 사용합니다. 이는 추가 구성 없이 다중 턴 대화 메모리를 제공합니다. 로컬 테스트의 경우 애플리케이션은 임시 메모리 내 세션 서비스를 기본값으로 사용합니다.
 
-### Test agent locally (optional)
+### 에이전트 로컬 테스트 (선택사항)
 
-Before deploying, you can test your agent's behavior locally.
+배포하기 전에 에이전트의 동작을 로컬에서 테스트할 수 있습니다.
 
-The `async_stream_query` method returns a stream of events that represent the agent's execution trace.
+`async_stream_query` 메서드는 에이전트의 실행 추적을 나타내는 이벤트 스트림을 반환합니다.
 
 ```python title="deploy.py"
-# Create a local session to maintain conversation history
+# 대화 히스토리를 유지하기 위한 로컬 세션 생성
 session = await app.async_create_session(user_id="u_123")
 print(session)
 ```
 
-Expected output for `create_session` (local):
+`create_session`에 대한 예상 출력 (로컬):
 
 ```console
 Session(id='c6a33dae-26ef-410c-9135-b434a528291f', app_name='default-app-name', user_id='u_123', state={}, events=[], last_update_time=1743440392.8689594)
 ```
 
-Send a query to the agent. Copy-paste the following code to your "deploy.py" python script or a notebook.
+에이전트에게 쿼리를 전송합니다. 다음 코드를 "deploy.py" Python 스크립트나 노트북에 복사-붙여넣기하세요.
 
 ```py title="deploy.py"
 events = []
@@ -336,31 +275,31 @@ async for event in app.async_stream_query(
 ):
     events.append(event)
 
-# The full event stream shows the agent's thought process
-print("--- Full Event Stream ---")
+# 전체 이벤트 스트림은 에이전트의 사고 과정을 보여줍니다
+print("--- 전체 이벤트 스트림 ---")
 for event in events:
     print(event)
 
-# For quick tests, you can extract just the final text response
+# 빠른 테스트를 위해 최종 텍스트 응답만 추출할 수 있습니다
 final_text_responses = [
     e for e in events
     if e.get("content", {}).get("parts", [{}])[0].get("text")
     and not e.get("content", {}).get("parts", [{}])[0].get("function_call")
 ]
 if final_text_responses:
-    print("\n--- Final Response ---")
+    print("\n--- 최종 응답 ---")
     print(final_text_responses[0]["content"]["parts"][0]["text"])
 ```
 
-#### Understanding the output
+#### 출력 이해하기
 
-When you run the code above, you will see a few types of events:
+위의 코드를 실행하면 몇 가지 유형의 이벤트를 볼 수 있습니다:
 
-*   **Tool Call Event**: The model asks to call a tool (e.g., `get_weather`).
-*   **Tool Response Event**: The system provides the result of the tool call back to the model.
-*   **Model Response Event**: The final text response from the agent after it has processed the tool results.
+*   **도구 호출 이벤트**: 모델이 도구(예: `get_weather`)를 호출하도록 요청합니다.
+*   **도구 응답 이벤트**: 시스템이 도구 호출의 결과를 모델에게 다시 제공합니다.
+*   **모델 응답 이벤트**: 도구 결과를 처리한 후 에이전트의 최종 텍스트 응답입니다.
 
-Expected output for `async_stream_query` (local):
+`async_stream_query`에 대한 예상 출력 (로컬):
 
 ```console
 {'parts': [{'function_call': {'id': 'af-a33fedb0-29e6-4d0c-9eb3-00c402969395', 'args': {'city': 'new york'}, 'name': 'get_weather'}}], 'role': 'model'}
@@ -368,17 +307,16 @@ Expected output for `async_stream_query` (local):
 {'parts': [{'text': 'The weather in New York is sunny with a temperature of 25 degrees Celsius (41 degrees Fahrenheit).'}], 'role': 'model'}
 ```
 
-### Deploy to agent engine
+### Agent Engine에 배포
 
-Once you are satisfied with your agent's local behavior, you can deploy it. You can do this using the Python SDK or the `adk` command-line tool.
+에이전트의 로컬 동작에 만족하면 배포할 수 있습니다. Python SDK 또는 `adk` 명령줄 도구를 사용하여 이를 수행할 수 있습니다.
 
-This process packages your code, builds it into a container, and deploys it to the managed Agent Engine service. This process can take several minutes.
+이 프로세스는 코드를 패키징하고, 컨테이너로 빌드하고, 관리되는 Agent Engine 서비스에 배포합니다. 이 프로세스는 몇 분이 걸릴 수 있습니다.
 
 === "ADK CLI"
 
-    You can deploy from your terminal using the `adk deploy` command line tool.
-    The following example deploy command uses the `multi_tool_agent` sample
-    code as the project to be deployed:
+    `adk deploy` 명령줄 도구를 사용하여 터미널에서 배포할 수 있습니다.
+    다음 예시 배포 명령어는 배포할 프로젝트로 `multi_tool_agent` 샘플 코드를 사용합니다:
 
     ```shell
     adk deploy agent_engine \
@@ -389,19 +327,15 @@ This process packages your code, builds it into a container, and deploys it to t
         /multi_tool_agent
     ```
 
-    Find the names of your available storage buckets in the
-    [Cloud Storage Bucket](https://pantheon.corp.google.com/storage/browser)
-    section of your deployment project in the Google Cloud Console.
-    For more details on using the `adk deploy` command, see the 
-    [ADK CLI reference](/adk-docs/api-reference/cli/cli.html#adk-deploy).
+    배포 프로젝트의 Google Cloud Console에서 [Cloud Storage Bucket](https://pantheon.corp.google.com/storage/browser) 섹션에서 사용 가능한 스토리지 버킷의 이름을 찾으세요.
+    `adk deploy` 명령어 사용에 대한 자세한 내용은 [ADK CLI 참조](/adk-docs/api-reference/cli/cli.html#adk-deploy)를 참조하세요.
 
     !!! tip
-        Make sure your main ADK agent definition (`root_agent`) is 
-        discoverable when deploying your ADK project.
+        ADK 프로젝트를 배포할 때 메인 ADK 에이전트 정의(`root_agent`)가 발견 가능한지 확인하세요.
 
 === "Python"
 
-    This code block initiates the deployment from a Python script or notebook.
+    이 코드 블록은 Python 스크립트나 노트북에서 배포를 시작합니다.
 
     ```python title="deploy.py"
     from vertexai import agent_engines
@@ -413,62 +347,51 @@ This process packages your code, builds it into a container, and deploys it to t
         ]
     )
 
-    print(f"Deployment finished!")
-    print(f"Resource Name: {remote_app.resource_name}")
-    # Resource Name: "projects/{PROJECT_NUMBER}/locations/{LOCATION}/reasoningEngines/{RESOURCE_ID}"
-    #       Note: The PROJECT_NUMBER is different than the PROJECT_ID.
+    print(f"배포 완료!")
+    print(f"리소스 이름: {remote_app.resource_name}")
+    # 리소스 이름: "projects/{PROJECT_NUMBER}/locations/{LOCATION}/reasoningEngines/{RESOURCE_ID}"
+    #       참고: PROJECT_NUMBER는 PROJECT_ID와 다릅니다.
     ```
 
-#### Monitoring and verification
+#### 모니터링 및 검증
 
-*   You can monitor the deployment status in the [Agent Engine UI](https://console.cloud.google.com/vertex-ai/agents/agent-engines) in the Google Cloud Console.
-*   The `remote_app.resource_name` is the unique identifier for your deployed agent. You will need it to interact with the agent. You can also get this from the response returned by the ADK CLI command.
-*   For additional details, you can visit the Agent Engine documentation [deploying an agent](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/deploy) and [managing deployed agents](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/manage/overview).
+*   Google Cloud Console의 [Agent Engine UI](https://console.cloud.google.com/vertex-ai/agents/agent-engines)에서 배포 상태를 모니터링할 수 있습니다.
+*   `remote_app.resource_name`은 배포된 에이전트의 고유 식별자입니다. 에이전트와 상호작용하려면 이것이 필요합니다. ADK CLI 명령어에서 반환된 응답에서도 이를 얻을 수 있습니다.
+*   추가 세부사항은 Agent Engine 문서의 [에이전트 배포](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/deploy)와 [배포된 에이전트 관리](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/manage/overview)를 방문할 수 있습니다.
 
-## Test deployed agent {#test-deployment}
+## 배포된 에이전트 테스트 {#test-deployment}
 
-Once you have completed the deployment of your agent to Agent Engine, you can
-view your deployed agent through the Google Cloud Console, and interact
-with the agent using REST calls or the Vertex AI SDK for Python.
+Agent Engine에 에이전트 배포를 완료하면 Google Cloud Console을 통해 배포된 에이전트를 보고 REST 호출이나 Python용 Vertex AI SDK를 사용하여 에이전트와 상호작용할 수 있습니다.
 
-To view your deployed agent in the Cloud Console:
+Cloud Console에서 배포된 에이전트를 보려면:
 
--   Navigate to the Agent Engine page in the Google Cloud Console:
+-   Google Cloud Console의 Agent Engine 페이지로 이동합니다:
     [https://console.cloud.google.com/vertex-ai/agents/agent-engines](https://console.cloud.google.com/vertex-ai/agents/agent-engines)
 
-This page lists all deployed agents in your currently selected Google Cloud 
-project. If you do not see your agent listed, make sure you have your
-target project selected in Google Cloud Console. For more information on
-selecting an exising Google Cloud project, see
-[Creating and managing projects](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects).
+이 페이지는 현재 선택된 Google Cloud 프로젝트의 모든 배포된 에이전트를 나열합니다. 에이전트가 나열되지 않으면 Google Cloud Console에서 대상 프로젝트가 선택되어 있는지 확인하세요. 기존 Google Cloud 프로젝트 선택에 대한 자세한 정보는 [프로젝트 생성 및 관리](https://cloud.google.com/resource-manager/docs/creating-managing-projects#identifying_projects)를 참조하세요.
 
-### Find Google Cloud project information
+### Google Cloud 프로젝트 정보 찾기
 
-You need the address and resource identification for your project (`PROJECT_ID`,
-`LOCATION`, `RESOURCE_ID`) to be able to test your deployment. You can use Cloud
-Console or the `gcloud` command line tool to find this information. 
+배포를 테스트하려면 프로젝트의 주소와 리소스 식별(`PROJECT_ID`, `LOCATION`, `RESOURCE_ID`)이 필요합니다. Cloud Console이나 `gcloud` 명령줄 도구를 사용하여 이 정보를 찾을 수 있습니다.
 
-To find your project information with Google Cloud Console:
+Google Cloud Console로 프로젝트 정보를 찾으려면:
 
-1.  In the Google Cloud Console, navigate to the Agent Engine page:
+1.  Google Cloud Console에서 Agent Engine 페이지로 이동합니다:
     [https://console.cloud.google.com/vertex-ai/agents/agent-engines](https://console.cloud.google.com/vertex-ai/agents/agent-engines)
 
-1.  At the top of the page, select **API URLs**, and then copy the **Query
-    URL** string for your deployed agent, which should be in this format:
+1.  페이지 상단에서 **API URLs**를 선택한 다음 배포된 에이전트의 **Query URL** 문자열을 복사합니다. 이는 다음 형식이어야 합니다:
 
         https://$(LOCATION_ID)-aiplatform.googleapis.com/v1/projects/$(PROJECT_ID)/locations/$(LOCATION_ID)/reasoningEngines/$(RESOURCE_ID):query
 
-To find your project information with `gloud`:
+`gloud`로 프로젝트 정보를 찾으려면:
 
-1.  In your development environment, make sure you are authenticated to 
-    Google Cloud and run the following command to list your project:
+1.  개발 환경에서 Google Cloud에 인증되어 있는지 확인하고 다음 명령어를 실행하여 프로젝트를 나열합니다:
 
     ```shell
     gcloud projects list
     ```
 
-1.  Take the Project ID used for deployment and run this command to get
-    the additional details:
+1.  배포에 사용된 프로젝트 ID를 가져와서 다음 명령어를 실행하여 추가 세부사항을 얻습니다:
 
     ```shell
     gcloud asset search-all-resources \
@@ -477,23 +400,17 @@ To find your project information with `gloud`:
         --format="table(name,assetType,location,reasoning_engine_id)"
     ```
 
-### Test using REST calls
+### REST 호출을 사용한 테스트
 
-A simple way to interact with your deployed agent in Agent Engine is to use REST
-calls with the `curl` tool. This section describes the how to check your
-connection to the agent and also to test processing of a request by the deployed
-agent.
+Agent Engine에서 배포된 에이전트와 상호작용하는 간단한 방법은 `curl` 도구를 사용한 REST 호출입니다. 이 섹션은 에이전트에 대한 연결을 확인하고 배포된 에이전트에 의한 요청 처리를 테스트하는 방법을 설명합니다.
 
-#### Check connection to agent
+#### 에이전트에 대한 연결 확인
 
-You can check your connection to the running agent using the **Query URL**
-available in the Agent Engine section of the Cloud Console. This check does not
-execute the deployed agent, but returns information about the agent.
+Cloud Console의 Agent Engine 섹션에서 사용 가능한 **Query URL**을 사용하여 실행 중인 에이전트에 대한 연결을 확인할 수 있습니다. 이 확인은 배포된 에이전트를 실행하지 않지만 에이전트에 대한 정보를 반환합니다.
 
-To send a REST call get a response from deployed agent:
+배포된 에이전트로부터 응답을 받기 위해 REST 호출을 전송하려면:
 
--   In a terminal window of your development environment, build a request
-    and execute it:
+-   개발 환경의 터미널 창에서 요청을 구성하고 실행합니다:
 
     ```shell
     curl -X GET \
@@ -501,24 +418,18 @@ To send a REST call get a response from deployed agent:
         "https://$(LOCATION)-aiplatform.googleapis.com/v1/projects/$(PROJECT_ID)/locations/$(LOCATION)/reasoningEngines"
     ```
 
-If your deployment was successful, this request responds with a list of valid
-requests and expected data formats. 
+배포가 성공했다면 이 요청은 유효한 요청 목록과 예상 데이터 형식으로 응답합니다.
 
-!!! tip "Access for agent connections"
-    This connection test requires the calling user has a valid access token for the
-    deployed agent. When testing from other environments, make sure the calling user
-    has access to connect to the agent in your Google Cloud project.
+!!! tip "에이전트 연결 액세스"
+    이 연결 테스트는 호출 사용자가 배포된 에이전트에 대한 유효한 액세스 토큰을 가지고 있어야 합니다. 다른 환경에서 테스트할 때는 호출 사용자가 Google Cloud 프로젝트의 에이전트에 연결할 수 있는 액세스 권한이 있는지 확인하세요.
 
-#### Send an agent request
+#### 에이전트 요청 전송
 
-When getting responses from your agent project, you must first create a
-session, receive a Session ID, and then send your requests using that Session
-ID. This process is described in the following instructions.
+에이전트 프로젝트로부터 응답을 받을 때는 먼저 세션을 생성하고, 세션 ID를 받은 다음 해당 세션 ID를 사용하여 요청을 전송해야 합니다. 이 프로세스는 다음 지침에 설명되어 있습니다.
 
-To test interaction with the deployed agent via REST:
+REST를 통해 배포된 에이전트와의 상호작용을 테스트하려면:
 
-1.  In a terminal window of your development environment, create a session
-    by building a request using this template:
+1.  개발 환경의 터미널 창에서 이 템플릿을 사용하여 요청을 구성하여 세션을 생성합니다:
 
     ```shell
     curl \
@@ -528,8 +439,7 @@ To test interaction with the deployed agent via REST:
         -d '{"class_method": "async_create_session", "input": {"user_id": "u_123"},}'
     ```
 
-1.  In the response to the previous command, extract the created **Session ID**
-    from the **id** field:
+1.  이전 명령어의 응답에서 **id** 필드에서 생성된 **세션 ID**를 추출합니다:
 
     ```json
     {
@@ -537,16 +447,14 @@ To test interaction with the deployed agent via REST:
             "userId": "u_123",
             "lastUpdateTime": 1757690426.337745,
             "state": {},
-            "id": "4857885913439920384", # Session ID
+            "id": "4857885913439920384", # 세션 ID
             "appName": "9888888855577777776",
             "events": []
         }
     }
     ```
 
-1.  In a terminal window of your development environment, send a message to
-    your agent by building a request using this template and the Session ID
-    created in the previous step:
+1.  개발 환경의 터미널 창에서 이 템플릿과 이전 단계에서 생성된 세션 ID를 사용하여 요청을 구성하여 에이전트에게 메시지를 전송합니다:
 
     ```shell
     curl \
@@ -562,33 +470,24 @@ To test interaction with the deployed agent via REST:
     }'
     ```
 
-This request should generate a response from your deployed agent code in JSON
-format. For more information about interacting with a deployed ADK agent in
-Agent Engine using REST calls, see
-[Manage deployed agents](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/manage/overview#console)
-and
-[Use a Agent Development Kit agent](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/use/adk)
-in the Agent Engine documentation.
+이 요청은 JSON 형식으로 배포된 에이전트 코드로부터 응답을 생성해야 합니다. REST 호출을 사용하여 Agent Engine에서 배포된 ADK 에이전트와 상호작용에 대한 자세한 정보는 Agent Engine 문서의 [배포된 에이전트 관리](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/manage/overview#console)와 [Agent Development Kit 에이전트 사용](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/use/adk)을 참조하세요.
 
-### Test using Python
+### Python을 사용한 테스트
 
-You can use Python code for more sophisticated and repeatable testing of your
-agent deployed in Agent Engine. These instructions describe how to create
-a session with the deployed agent, and then send a request to the agent for
-processing.
+Agent Engine에 배포된 에이전트의 더 정교하고 반복 가능한 테스트를 위해 Python 코드를 사용할 수 있습니다. 이 지침은 배포된 에이전트와 세션을 생성한 다음 처리할 요청을 에이전트에게 전송하는 방법을 설명합니다.
 
-#### Create a remote session
+#### 원격 세션 생성
 
-Use the `remote_app` object to create a connection to deployed, remote agent:
+`remote_app` 객체를 사용하여 배포된 원격 에이전트에 대한 연결을 생성합니다:
 
 ```py
-# If you are in a new script or used the ADK CLI to deploy, you can connect like this:
+# 새 스크립트에 있거나 ADK CLI를 사용하여 배포한 경우 다음과 같이 연결할 수 있습니다:
 # remote_app = agent_engines.get("your-agent-resource-name")
 remote_session = await remote_app.async_create_session(user_id="u_456")
 print(remote_session)
 ```
 
-Expected output for `create_session` (remote):
+`create_session`에 대한 예상 출력 (원격):
 
 ```console
 {'events': [],
@@ -599,10 +498,9 @@ Expected output for `create_session` (remote):
 'last_update_time': 1743683353.030133}
 ```
 
-The `id` value is the session ID, and `app_name` is the resource ID of the
-deployed agent on Agent Engine.
+`id` 값은 세션 ID이고, `app_name`은 Agent Engine에서 배포된 에이전트의 리소스 ID입니다.
 
-#### Send queries to your remote agent
+#### 원격 에이전트에게 쿼리 전송
 
 ```py
 async for event in remote_app.async_stream_query(
@@ -613,7 +511,7 @@ async for event in remote_app.async_stream_query(
     print(event)
 ```
 
-Expected output for `async_stream_query` (remote):
+`async_stream_query`에 대한 예상 출력 (원격):
 
 ```console
 {'parts': [{'function_call': {'id': 'af-f1906423-a531-4ecf-a1ef-723b05e85321', 'args': {'city': 'new york'}, 'name': 'get_weather'}}], 'role': 'model'}
@@ -621,18 +519,13 @@ Expected output for `async_stream_query` (remote):
 {'parts': [{'text': 'The weather in New York is sunny with a temperature of 25 degrees Celsius (41 degrees Fahrenheit).'}], 'role': 'model'}
 ```
 
-For more information about interacting with a deployed ADK agent in
-Agent Engine, see
-[Manage deployed agents](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/manage/overview)
-and
-[Use a Agent Development Kit agent](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/use/adk)
-in the Agent Engine documentation.
+Agent Engine에서 배포된 ADK 에이전트와 상호작용에 대한 자세한 정보는 Agent Engine 문서의 [배포된 에이전트 관리](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/manage/overview)와 [Agent Development Kit 에이전트 사용](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/use/adk)을 참조하세요.
 
-#### Sending Multimodal Queries
+#### 멀티모달 쿼리 전송
 
-To send multimodal queries (e.g., including images) to your agent, you can construct the `message` parameter of `async_stream_query` with a list of `types.Part` objects. Each part can be text or an image.
+에이전트에게 멀티모달 쿼리(예: 이미지 포함)를 전송하려면 `async_stream_query`의 `message` 매개변수를 `types.Part` 객체 목록으로 구성할 수 있습니다. 각 부분은 텍스트나 이미지일 수 있습니다.
 
-To include an image, you can use `types.Part.from_uri`, providing a Google Cloud Storage (GCS) URI for the image.
+이미지를 포함하려면 이미지에 대한 Google Cloud Storage (GCS) URI를 제공하여 `types.Part.from_uri`를 사용할 수 있습니다.
 
 ```python
 from google.genai import types
@@ -654,34 +547,23 @@ async for event in remote_app.async_stream_query(
 ```
 
 !!!note 
-    While the underlying communication with the model may involve Base64
-    encoding for images, the recommended and supported method for sending image
-    data to an agent deployed on Agent Engine is by providing a GCS URI.
+    모델과의 기본 통신에서 이미지에 대한 Base64 인코딩이 포함될 수 있지만, Agent Engine에 배포된 에이전트에 이미지 데이터를 전송하는 권장되고 지원되는 방법은 GCS URI를 제공하는 것입니다.
 
-## Deployment payload {#payload}
+## 배포 페이로드 {#payload}
 
-When you deploy your ADK agent project to Agent Engine,
-the following content is uploaded to the service:
+ADK 에이전트 프로젝트를 Agent Engine에 배포할 때 다음 내용이 서비스에 업로드됩니다:
 
-- Your ADK agent code
-- Any dependencies declared in your ADK agent code
+- ADK 에이전트 코드
+- ADK 에이전트 코드에서 선언된 모든 종속성
 
-The deployment *does not* include the ADK API server or the ADK web user
-interface libraries. The Agent Engine service provides the libraries for ADK API
-server functionality.
+배포에는 ADK API 서버나 ADK 웹 사용자 인터페이스 라이브러리가 *포함되지 않습니다*. Agent Engine 서비스가 ADK API 서버 기능을 위한 라이브러리를 제공합니다.
 
-## Clean up deployments
+## 배포 정리
 
-If you have performed deployments as tests, it is a good practice to clean up
-your cloud resources after you have finished. You can delete the deployed Agent
-Engine instance to avoid any unexpected charges on your Google Cloud account.
+테스트로 배포를 수행한 경우 완료 후 클라우드 리소스를 정리하는 것이 좋습니다. Google Cloud 계정에서 예상치 못한 요금을 피하기 위해 배포된 Agent Engine 인스턴스를 삭제할 수 있습니다.
 
 ```python
 remote_app.delete(force=True)
 ```
 
-The `force=True` parameter also deletes any child resources that were generated
-from the deployed agent, such as sessions. You can also delete your deployed
-agent via the
-[Agent Engine UI](https://console.cloud.google.com/vertex-ai/agents/agent-engines)
-on Google Cloud.
+`force=True` 매개변수는 세션과 같이 배포된 에이전트에서 생성된 모든 자식 리소스도 삭제합니다. Google Cloud의 [Agent Engine UI](https://console.cloud.google.com/vertex-ai/agents/agent-engines)를 통해 배포된 에이전트를 삭제할 수도 있습니다.

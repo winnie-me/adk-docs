@@ -1,94 +1,109 @@
-!!! warning "Advanced Concept"
+!!! warning "고급 개념"
 
-    Building custom agents by directly implementing `_run_async_impl` (or its equivalent in other languages) provides powerful control but is more complex than using the predefined `LlmAgent` or standard `WorkflowAgent` types. We recommend understanding those foundational agent types first before tackling custom orchestration logic.
+    `_run_async_impl`(또는 다른 언어의 동등한 메서드)을 직접 구현하여 Custom Agent를 구축하는 것은 강력한 제어를 제공하지만, 미리 정의된 `LlmAgent`나 표준 `WorkflowAgent` 유형을 사용하는 것보다 더 복잡합니다. Custom 오케스트레이션 로직에 도전하기 전에 먼저 이러한 기본 Agent 유형을 이해하는 것을 권장합니다.
 
 # Custom agents
 
-Custom agents provide the ultimate flexibility in ADK, allowing you to define **arbitrary orchestration logic** by inheriting directly from `BaseAgent` and implementing your own control flow. This goes beyond the predefined patterns of `SequentialAgent`, `LoopAgent`, and `ParallelAgent`, enabling you to build highly specific and complex agentic workflows.
+## 요약
 
-## Introduction: Beyond Predefined Workflows
+이 문서는 ADK에서 최고의 유연성을 제공하는 Custom Agents에 대해 설명합니다. `BaseAgent`를 직접 상속하고 고유한 제어 흐름을 구현하여 **임의의 오케스트레이션 로직**을 정의할 수 있습니다.
 
-### What is a Custom Agent?
+주요 특징:
+- **완전한 제어**: `_run_async_impl` 메서드에서 고유한 비동기 동작 정의
+- **조건부 로직**: 런타임 조건에 따른 다른 하위 Agent 실행
+- **복잡한 상태 관리**: 워크플로우 전체에서 정교한 상태 관리 로직
+- **외부 통합**: 오케스트레이션 흐름 제어 내에서 외부 API, 데이터베이스 호출
+- **동적 Agent 선택**: 상황 평가를 통한 하위 Agent 선택
 
-A Custom Agent is essentially any class you create that inherits from `google.adk.agents.BaseAgent` and implements its core execution logic within the `_run_async_impl` asynchronous method. You have complete control over how this method calls other agents (sub-agents), manages state, and handles events. 
+사용 사례: 표준 Sequential, Parallel, Loop 구조에 맞지 않는 고유한 워크플로우 패턴 구현에 적합합니다.
+
+---
+
+Custom Agents는 ADK에서 최고의 유연성을 제공하며, `BaseAgent`를 직접 상속하고 고유한 제어 흐름을 구현하여 **임의의 오케스트레이션 로직**을 정의할 수 있게 합니다. 이는 `SequentialAgent`, `LoopAgent`, `ParallelAgent`의 미리 정의된 패턴을 넘어서서 매우 구체적이고 복잡한 Agent 워크플로우를 구축할 수 있게 합니다.
+
+## 소개: 미리 정의된 워크플로우를 넘어서
+
+### Custom Agent란 무엇인가?
+
+Custom Agent는 본질적으로 `google.adk.agents.BaseAgent`를 상속하고 `_run_async_impl` 비동기 메서드 내에서 핵심 실행 로직을 구현하는 클래스입니다. 이 메서드가 다른 Agent들(하위 Agent들)을 호출하고, 상태를 관리하고, 이벤트를 처리하는 방식에 대해 완전한 제어권을 가집니다.
 
 !!! Note
-    The specific method name for implementing an agent's core asynchronous logic may vary slightly by SDK language (e.g., `runAsyncImpl` in Java, `_run_async_impl` in Python). Refer to the language-specific API documentation for details.
+    Agent의 핵심 비동기 로직을 구현하는 특정 메서드 이름은 SDK 언어에 따라 약간 다를 수 있습니다(예: Java의 `runAsyncImpl`, Python의 `_run_async_impl`). 자세한 내용은 언어별 API 문서를 참조하세요.
 
-### Why Use Them?
+### 왜 사용하는가?
 
-While the standard [Workflow Agents](workflow-agents/index.md) (`SequentialAgent`, `LoopAgent`, `ParallelAgent`) cover common orchestration patterns, you'll need a Custom agent when your requirements include:
+표준 [Workflow Agents](workflow-agents/index.md)(`SequentialAgent`, `LoopAgent`, `ParallelAgent`)가 일반적인 오케스트레이션 패턴을 다루지만, 요구사항에 다음이 포함될 때 Custom Agent가 필요합니다:
 
-* **Conditional Logic:** Executing different sub-agents or taking different paths based on runtime conditions or the results of previous steps.
-* **Complex State Management:** Implementing intricate logic for maintaining and updating state throughout the workflow beyond simple sequential passing.
-* **External Integrations:** Incorporating calls to external APIs, databases, or custom libraries directly within the orchestration flow control.
-* **Dynamic Agent Selection:** Choosing which sub-agent(s) to run next based on dynamic evaluation of the situation or input.
-* **Unique Workflow Patterns:** Implementing orchestration logic that doesn't fit the standard sequential, parallel, or loop structures.
+* **조건부 로직:** 런타임 조건이나 이전 단계의 결과에 따라 다른 하위 Agent를 실행하거나 다른 경로를 취합니다.
+* **복잡한 상태 관리:** 단순한 순차적 전달을 넘어서는 워크플로우 전체에서 상태를 유지하고 업데이트하는 정교한 로직을 구현합니다.
+* **외부 통합:** 오케스트레이션 흐름 제어 내에서 외부 API, 데이터베이스 또는 사용자 정의 라이브러리에 대한 호출을 통합합니다.
+* **동적 Agent 선택:** 상황이나 입력의 동적 평가를 기반으로 다음에 실행할 하위 Agent를 선택합니다.
+* **고유한 워크플로우 패턴:** 표준 순차, 병렬 또는 루프 구조에 맞지 않는 오케스트레이션 로직을 구현합니다.
 
 
 ![intro_components.png](../assets/custom-agent-flow.png)
 
 
-## Implementing Custom Logic:
+## Custom Logic 구현하기:
 
-The core of any custom agent is the method where you define its unique asynchronous behavior. This method allows you to orchestrate sub-agents and manage the flow of execution.
+모든 Custom Agent의 핵심은 고유한 비동기 동작을 정의하는 메서드입니다. 이 메서드를 통해 하위 Agent들을 오케스트레이션하고 실행 흐름을 관리할 수 있습니다.
 
 === "Python"
 
-      The heart of any custom agent is the `_run_async_impl` method. This is where you define its unique behavior.
+      모든 Custom Agent의 핵심은 `_run_async_impl` 메서드입니다. 여기서 고유한 동작을 정의합니다.
       
-      * **Signature:** `async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:`
-      * **Asynchronous Generator:** It must be an `async def` function and return an `AsyncGenerator`. This allows it to `yield` events produced by sub-agents or its own logic back to the runner.
-      * **`ctx` (InvocationContext):** Provides access to crucial runtime information, most importantly `ctx.session.state`, which is the primary way to share data between steps orchestrated by your custom agent.
+      * **시그니처:** `async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:`
+      * **비동기 생성자:** `async def` 함수여야 하고 `AsyncGenerator`를 반환해야 합니다. 이를 통해 하위 Agent들이나 자체 로직에서 생성된 이벤트를 runner에게 `yield`할 수 있습니다.
+      * **`ctx` (InvocationContext):** 중요한 런타임 정보에 대한 액세스를 제공하며, 가장 중요한 것은 `ctx.session.state`로, Custom Agent가 오케스트레이션하는 단계 간에 데이터를 공유하는 주요 방법입니다.
 
 === "Java"
 
-    The heart of any custom agent is the `runAsyncImpl` method, which you override from `BaseAgent`.
+    모든 Custom Agent의 핵심은 `BaseAgent`에서 오버라이드하는 `runAsyncImpl` 메서드입니다.
 
-    *   **Signature:** `protected Flowable<Event> runAsyncImpl(InvocationContext ctx)`
-    *   **Reactive Stream (`Flowable`):** It must return an `io.reactivex.rxjava3.core.Flowable<Event>`. This `Flowable` represents a stream of events that will be produced by the custom agent's logic, often by combining or transforming multiple `Flowable` from sub-agents.
-    *   **`ctx` (InvocationContext):** Provides access to crucial runtime information, most importantly `ctx.session().state()`, which is a `java.util.concurrent.ConcurrentMap<String, Object>`. This is the primary way to share data between steps orchestrated by your custom agent.
+    *   **시그니처:** `protected Flowable<Event> runAsyncImpl(InvocationContext ctx)`
+    *   **반응형 스트림 (`Flowable`):** `io.reactivex.rxjava3.core.Flowable<Event>`를 반환해야 합니다. 이 `Flowable`은 Custom Agent의 로직에 의해 생성될 이벤트 스트림을 나타내며, 종종 하위 Agent들의 여러 `Flowable`을 결합하거나 변환하여 생성됩니다.
+    *   **`ctx` (InvocationContext):** 중요한 런타임 정보에 대한 액세스를 제공하며, 가장 중요한 것은 `ctx.session().state()`로, `java.util.concurrent.ConcurrentMap<String, Object>`입니다. 이는 Custom Agent가 오케스트레이션하는 단계 간에 데이터를 공유하는 주요 방법입니다.
 
-**Key Capabilities within the Core Asynchronous Method:**
+**핵심 비동기 메서드 내의 주요 기능:**
 
 === "Python"
 
-    1. **Calling Sub-Agents:** You invoke sub-agents (which are typically stored as instance attributes like `self.my_llm_agent`) using their `run_async` method and yield their events:
+    1. **하위 Agent 호출:** 하위 Agent들(일반적으로 `self.my_llm_agent`와 같은 인스턴스 속성으로 저장됨)을 `run_async` 메서드를 사용하여 호출하고 이벤트를 yield합니다:
 
           ```python
           async for event in self.some_sub_agent.run_async(ctx):
-              # Optionally inspect or log the event
-              yield event # Pass the event up
+              # 선택적으로 이벤트를 검사하거나 로그
+              yield event # 이벤트를 위로 전달
           ```
 
-    2. **Managing State:** Read from and write to the session state dictionary (`ctx.session.state`) to pass data between sub-agent calls or make decisions:
+    2. **상태 관리:** 하위 Agent 호출 간에 데이터를 전달하거나 결정을 내리기 위해 세션 상태 딕셔너리(`ctx.session.state`)에서 읽고 씁니다:
           ```python
-          # Read data set by a previous agent
+          # 이전 Agent에 의해 설정된 데이터 읽기
           previous_result = ctx.session.state.get("some_key")
       
-          # Make a decision based on state
+          # 상태를 기반으로 결정 내리기
           if previous_result == "some_value":
-              # ... call a specific sub-agent ...
+              # ... 특정 하위 Agent 호출 ...
           else:
-              # ... call another sub-agent ...
+              # ... 다른 하위 Agent 호출 ...
       
-          # Store a result for a later step (often done via a sub-agent's output_key)
+          # 나중 단계를 위한 결과 저장 (종종 하위 Agent의 output_key를 통해 수행됨)
           # ctx.session.state["my_custom_result"] = "calculated_value"
           ```
 
-    3. **Implementing Control Flow:** Use standard Python constructs (`if`/`elif`/`else`, `for`/`while` loops, `try`/`except`) to create sophisticated, conditional, or iterative workflows involving your sub-agents.
+    3. **제어 흐름 구현:** 표준 Python 구문(`if`/`elif`/`else`, `for`/`while` 루프, `try`/`except`)을 사용하여 하위 Agent들을 포함하는 정교하고 조건부이거나 반복적인 워크플로우를 생성합니다.
 
 === "Java"
 
-    1. **Calling Sub-Agents:** You invoke sub-agents (which are typically stored as instance attributes or objects) using their asynchronous run method and return their event streams:
+    1. **하위 Agent 호출:** 하위 Agent들(일반적으로 인스턴스 속성이나 객체로 저장됨)을 비동기 실행 메서드를 사용하여 호출하고 이벤트 스트림을 반환합니다:
 
-           You typically chain `Flowable`s from sub-agents using RxJava operators like `concatWith`, `flatMapPublisher`, or `concatArray`.
+           일반적으로 `concatWith`, `flatMapPublisher`, `concatArray`와 같은 RxJava 연산자를 사용하여 하위 Agent들의 `Flowable`을 체인합니다.
 
            ```java
-           // Example: Running one sub-agent
+           // 예제: 하나의 하위 Agent 실행
            // return someSubAgent.runAsync(ctx);
       
-           // Example: Running sub-agents sequentially
+           // 예제: 하위 Agent들을 순차적으로 실행
            Flowable<Event> firstAgentEvents = someSubAgent1.runAsync(ctx)
                .doOnNext(event -> System.out.println("Event from agent 1: " + event.id()));
       
@@ -99,53 +114,53 @@ The core of any custom agent is the method where you define its unique asynchron
       
            return firstAgentEvents.concatWith(secondAgentEvents);
            ```
-           The `Flowable.defer()` is often used for subsequent stages if their execution depends on the completion or state after prior stages.
+           `Flowable.defer()`는 후속 단계의 실행이 이전 단계의 완료나 상태에 의존하는 경우 종종 사용됩니다.
 
-    2. **Managing State:** Read from and write to the session state to pass data between sub-agent calls or make decisions. The session state is a `java.util.concurrent.ConcurrentMap<String, Object>` obtained via `ctx.session().state()`.
+    2. **상태 관리:** 하위 Agent 호출 간에 데이터를 전달하거나 결정을 내리기 위해 세션 상태에서 읽고 씁니다. 세션 상태는 `ctx.session().state()`를 통해 얻은 `java.util.concurrent.ConcurrentMap<String, Object>`입니다.
         
         ```java
-        // Read data set by a previous agent
+        // 이전 Agent에 의해 설정된 데이터 읽기
         Object previousResult = ctx.session().state().get("some_key");
 
-        // Make a decision based on state
+        // 상태를 기반으로 결정 내리기
         if ("some_value".equals(previousResult)) {
-            // ... logic to include a specific sub-agent's Flowable ...
+            // ... 특정 하위 Agent의 Flowable을 포함하는 로직 ...
         } else {
-            // ... logic to include another sub-agent's Flowable ...
+            // ... 다른 하위 Agent의 Flowable을 포함하는 로직 ...
         }
 
-        // Store a result for a later step (often done via a sub-agent's output_key)
+        // 나중 단계를 위한 결과 저장 (종종 하위 Agent의 output_key를 통해 수행됨)
         // ctx.session().state().put("my_custom_result", "calculated_value");
         ```
 
-    3. **Implementing Control Flow:** Use standard language constructs (`if`/`else`, loops, `try`/`catch`) combined with reactive operators (RxJava) to create sophisticated workflows.
+    3. **제어 흐름 구현:** 반응형 연산자(RxJava)와 결합된 표준 언어 구문(`if`/`else`, 루프, `try`/`catch`)을 사용하여 정교한 워크플로우를 생성합니다.
 
-          *   **Conditional:** `Flowable.defer()` to choose which `Flowable` to subscribe to based on a condition, or `filter()` if you're filtering events within a stream.
-          *   **Iterative:** Operators like `repeat()`, `retry()`, or by structuring your `Flowable` chain to recursively call parts of itself based on conditions (often managed with `flatMapPublisher` or `concatMap`).
+          *   **조건부:** 조건에 따라 구독할 `Flowable`을 선택하기 위해 `Flowable.defer()`를 사용하거나, 스트림 내의 이벤트를 필터링하는 경우 `filter()`를 사용합니다.
+          *   **반복적:** `repeat()`, `retry()`와 같은 연산자나 조건에 따라 자체의 일부를 재귀적으로 호출하도록 `Flowable` 체인을 구조화합니다(종종 `flatMapPublisher`나 `concatMap`으로 관리됨).
 
-## Managing Sub-Agents and State
+## 하위 Agent와 상태 관리
 
-Typically, a custom agent orchestrates other agents (like `LlmAgent`, `LoopAgent`, etc.).
+일반적으로 Custom Agent는 다른 Agent들(`LlmAgent`, `LoopAgent` 등)을 오케스트레이션합니다.
 
-* **Initialization:** You usually pass instances of these sub-agents into your custom agent's constructor and store them as instance fields/attributes (e.g., `this.story_generator = story_generator_instance` or `self.story_generator = story_generator_instance`). This makes them accessible within the custom agent's core asynchronous execution logic (such as: `_run_async_impl` method).
-* **Sub Agents List:** When initializing the `BaseAgent` using it's `super()` constructor, you should pass a `sub agents` list. This list tells the ADK framework about the agents that are part of this custom agent's immediate hierarchy. It's important for framework features like lifecycle management, introspection, and potentially future routing capabilities, even if your core execution logic (`_run_async_impl`) calls the agents directly via `self.xxx_agent`. Include the agents that your custom logic directly invokes at the top level.
-* **State:** As mentioned, `ctx.session.state` is the standard way sub-agents (especially `LlmAgent`s using `output key`) communicate results back to the orchestrator and how the orchestrator passes necessary inputs down.
+* **초기화:** 일반적으로 이러한 하위 Agent들의 인스턴스를 Custom Agent의 생성자에 전달하고 인스턴스 필드/속성으로 저장합니다(예: `this.story_generator = story_generator_instance` 또는 `self.story_generator = story_generator_instance`). 이렇게 하면 Custom Agent의 핵심 비동기 실행 로직(예: `_run_async_impl` 메서드) 내에서 액세스할 수 있습니다.
+* **하위 Agent 목록:** `super()` 생성자를 사용하여 `BaseAgent`를 초기화할 때 `sub agents` 목록을 전달해야 합니다. 이 목록은 이 Custom Agent의 직접적인 계층 구조의 일부인 Agent들에 대해 ADK 프레임워크에 알려줍니다. 이는 라이프사이클 관리, 인트로스펙션, 잠재적으로 미래의 라우팅 기능과 같은 프레임워크 기능에 중요합니다. 핵심 실행 로직(`_run_async_impl`)이 `self.xxx_agent`를 통해 Agent들을 직접 호출하더라도 마찬가지입니다. Custom 로직이 최상위 레벨에서 직접 호출하는 Agent들을 포함하세요.
+* **상태:** 언급했듯이 `ctx.session.state`는 하위 Agent들(특히 `output key`를 사용하는 `LlmAgent`들)이 오케스트레이터에게 결과를 다시 전달하고 오케스트레이터가 필요한 입력을 아래로 전달하는 표준 방법입니다.
 
-## Design Pattern Example: `StoryFlowAgent`
+## 디자인 패턴 예제: `StoryFlowAgent`
 
-Let's illustrate the power of custom agents with an example pattern: a multi-stage content generation workflow with conditional logic.
+조건부 로직을 가진 다단계 콘텐츠 생성 워크플로우 예제 패턴으로 Custom Agent의 힘을 설명해보겠습니다.
 
-**Goal:** Create a system that generates a story, iteratively refines it through critique and revision, performs final checks, and crucially, *regenerates the story if the final tone check fails*.
+**목표:** 스토리를 생성하고, 비판과 수정을 통해 반복적으로 정제하며, 최종 검사를 수행하고, 중요한 것은 *최종 톤 검사가 실패하면 스토리를 재생성*하는 시스템을 만듭니다.
 
-**Why Custom?** The core requirement driving the need for a custom agent here is the **conditional regeneration based on the tone check**. Standard workflow agents don't have built-in conditional branching based on the outcome of a sub-agent's task. We need custom logic (`if tone == "negative": ...`) within the orchestrator.
+**왜 Custom인가?** 여기서 Custom Agent가 필요한 핵심 요구사항은 **톤 검사를 기반으로 한 조건부 재생성**입니다. 표준 Workflow Agent들은 하위 Agent 작업의 결과를 기반으로 한 내장 조건부 분기가 없습니다. 오케스트레이터 내에서 Custom 로직(`if tone == "negative": ...`)이 필요합니다.
 
 ---
 
-### Part 1: Simplified custom agent Initialization { #part-1-simplified-custom-agent-initialization }
+### Part 1: 간소화된 Custom Agent 초기화 { #part-1-simplified-custom-agent-initialization }
 
 === "Python"
 
-    We define the `StoryFlowAgent` inheriting from `BaseAgent`. In `__init__`, we store the necessary sub-agents (passed in) as instance attributes and tell the `BaseAgent` framework about the top-level agents this custom agent will directly orchestrate.
+    `BaseAgent`를 상속하는 `StoryFlowAgent`를 정의합니다. `__init__`에서 필요한 하위 Agent들(전달받은)을 인스턴스 속성으로 저장하고, 이 Custom Agent가 직접 오케스트레이션할 최상위 Agent들에 대해 `BaseAgent` 프레임워크에 알립니다.
     
     ```python
     --8<-- "examples/python/snippets/agents/custom-agent/storyflow_agent.py:init"
@@ -153,52 +168,52 @@ Let's illustrate the power of custom agents with an example pattern: a multi-sta
 
 === "Java"
 
-    We define the `StoryFlowAgentExample` by extending `BaseAgent`. In its **constructor**, we store the necessary sub-agent instances (passed as parameters) as instance fields. These top-level sub-agents, which this custom agent will directly orchestrate, are also passed to the `super` constructor of `BaseAgent` as a list.
+    `BaseAgent`를 확장하여 `StoryFlowAgentExample`을 정의합니다. **생성자**에서 필요한 하위 Agent 인스턴들(매개변수로 전달됨)을 인스턴스 필드로 저장합니다. 이 Custom Agent가 직접 오케스트레이션할 이러한 최상위 하위 Agent들도 목록으로 `BaseAgent`의 `super` 생성자에 전달됩니다.
 
     ```java
     --8<-- "examples/java/snippets/src/main/java/agents/StoryFlowAgentExample.java:init"
     ```
 ---
 
-### Part 2: Defining the Custom Execution Logic { #part-2-defining-the-custom-execution-logic }
+### Part 2: Custom 실행 로직 정의하기 { #part-2-defining-the-custom-execution-logic }
 
 === "Python"
 
-    This method orchestrates the sub-agents using standard Python async/await and control flow.
+    이 메서드는 표준 Python async/await와 제어 흐름을 사용하여 하위 Agent들을 오케스트레이션합니다.
     
     ```python
     --8<-- "examples/python/snippets/agents/custom-agent/storyflow_agent.py:executionlogic"
     ```
-    **Explanation of Logic:**
+    **로직 설명:**
 
-    1. The initial `story_generator` runs. Its output is expected to be in `ctx.session.state["current_story"]`.
-    2. The `loop_agent` runs, which internally calls the `critic` and `reviser` sequentially for `max_iterations` times. They read/write `current_story` and `criticism` from/to the state.
-    3. The `sequential_agent` runs, calling `grammar_check` then `tone_check`, reading `current_story` and writing `grammar_suggestions` and `tone_check_result` to the state.
-    4. **Custom Part:** The `if` statement checks the `tone_check_result` from the state. If it's "negative", the `story_generator` is called *again*, overwriting the `current_story` in the state. Otherwise, the flow ends.
+    1. 초기 `story_generator`가 실행됩니다. 출력은 `ctx.session.state["current_story"]`에 있을 것으로 예상됩니다.
+    2. `loop_agent`가 실행되며, 내부적으로 `critic`과 `reviser`를 `max_iterations` 횟수만큼 순차적으로 호출합니다. 이들은 상태에서 `current_story`와 `criticism`을 읽고 씁니다.
+    3. `sequential_agent`가 실행되어 `grammar_check`를 호출한 다음 `tone_check`를 호출하며, `current_story`를 읽고 `grammar_suggestions`와 `tone_check_result`를 상태에 씁니다.
+    4. **Custom 부분:** `if` 문이 상태에서 `tone_check_result`를 확인합니다. "negative"이면 `story_generator`가 *다시* 호출되어 상태의 `current_story`를 덮어씁니다. 그렇지 않으면 흐름이 끝납니다.
 
 
 === "Java"
     
-    The `runAsyncImpl` method orchestrates the sub-agents using RxJava's Flowable streams and operators for asynchronous control flow.
+    `runAsyncImpl` 메서드는 비동기 제어 흐름을 위해 RxJava의 Flowable 스트림과 연산자를 사용하여 하위 Agent들을 오케스트레이션합니다.
 
     ```java
     --8<-- "examples/java/snippets/src/main/java/agents/StoryFlowAgentExample.java:executionlogic"
     ```
-    **Explanation of Logic:**
+    **로직 설명:**
 
-    1. The initial `storyGenerator.runAsync(invocationContext)` Flowable is executed. Its output is expected to be in `invocationContext.session().state().get("current_story")`.
-    2. The `loopAgent's` Flowable runs next (due to `Flowable.concatArray` and `Flowable.defer`). The LoopAgent internally calls the `critic` and `reviser` sub-agents sequentially for up to `maxIterations`. They read/write `current_story` and `criticism` from/to the state.
-    3. Then, the `sequentialAgent's` Flowable executes. It calls the `grammar_check` then `tone_check`, reading `current_story` and writing `grammar_suggestions` and `tone_check_result` to the state.
-    4. **Custom Part:** After the sequentialAgent completes, logic within a `Flowable.defer` checks the "tone_check_result" from `invocationContext.session().state()`. If it's "negative", the `storyGenerator` Flowable is *conditionally concatenated* and executed again, overwriting "current_story". Otherwise, an empty Flowable is used, and the overall workflow proceeds to completion.
+    1. 초기 `storyGenerator.runAsync(invocationContext)` Flowable이 실행됩니다. 출력은 `invocationContext.session().state().get("current_story")`에 있을 것으로 예상됩니다.
+    2. `loopAgent`의 Flowable이 다음에 실행됩니다(`Flowable.concatArray`와 `Flowable.defer` 때문). LoopAgent는 내부적으로 최대 `maxIterations`까지 `critic`과 `reviser` 하위 Agent들을 순차적으로 호출합니다. 이들은 상태에서 `current_story`와 `criticism`을 읽고 씁니다.
+    3. 그런 다음 `sequentialAgent`의 Flowable이 실행됩니다. `grammar_check`를 호출한 다음 `tone_check`를 호출하며, `current_story`를 읽고 `grammar_suggestions`와 `tone_check_result`를 상태에 씁니다.
+    4. **Custom 부분:** sequentialAgent가 완료된 후, `Flowable.defer` 내의 로직이 `invocationContext.session().state()`에서 "tone_check_result"를 확인합니다. "negative"이면 `storyGenerator` Flowable이 *조건부로 연결*되어 다시 실행되어 "current_story"를 덮어씁니다. 그렇지 않으면 빈 Flowable이 사용되고 전체 워크플로우가 완료로 진행됩니다.
 
 ---
 
-### Part 3: Defining the LLM Sub-Agents { #part-3-defining-the-llm-sub-agents }
+### Part 3: LLM 하위 Agent 정의하기 { #part-3-defining-the-llm-sub-agents }
 
-These are standard `LlmAgent` definitions, responsible for specific tasks. Their `output key` parameter is crucial for placing results into the `session.state` where other agents or the custom orchestrator can access them.
+이들은 특정 작업을 담당하는 표준 `LlmAgent` 정의입니다. `output key` 매개변수는 결과를 다른 Agent들이나 Custom 오케스트레이터가 액세스할 수 있는 `session.state`에 배치하는 데 중요합니다.
 
-!!! tip "Direct State Injection in Instructions"
-    Notice the `story_generator`'s instruction. The `{var}` syntax is a placeholder. Before the instruction is sent to the LLM, the ADK framework automatically replaces (Example:`{topic}`) with the value of `session.state['topic']`. This is the recommended way to provide context to an agent, using templating in the instructions. For more details, see the [State documentation](../sessions/state.md#accessing-session-state-in-agent-instructions).
+!!! tip "지시사항에서 직접 상태 주입"
+    `story_generator`의 지시사항을 주목하세요. `{var}` 구문은 플레이스홀더입니다. 지시사항이 LLM에 전송되기 전에 ADK 프레임워크가 자동으로 (예: `{topic}`)를 `session.state['topic']`의 값으로 교체합니다. 이는 지시사항에서 템플릿을 사용하여 Agent에게 컨텍스트를 제공하는 권장 방법입니다. 자세한 내용은 [State 문서](../sessions/state.md#accessing-session-state-in-agent-instructions)를 참조하세요.
 
 === "Python"
 
@@ -214,9 +229,9 @@ These are standard `LlmAgent` definitions, responsible for specific tasks. Their
 
 ---
 
-### Part 4: Instantiating and Running the custom agent { #part-4-instantiating-and-running-the-custom-agent }
+### Part 4: Custom Agent 인스턴스화 및 실행 { #part-4-instantiating-and-running-the-custom-agent }
 
-Finally, you instantiate your `StoryFlowAgent` and use the `Runner` as usual.
+마지막으로 `StoryFlowAgent`를 인스턴스화하고 평소처럼 `Runner`를 사용합니다.
 
 === "Python"
 
@@ -230,24 +245,24 @@ Finally, you instantiate your `StoryFlowAgent` and use the `Runner` as usual.
     --8<-- "examples/java/snippets/src/main/java/agents/StoryFlowAgentExample.java:story_flow_agent"
     ```
 
-*(Note: The full runnable code, including imports and execution logic, can be found linked below.)*
+*(참고: import와 실행 로직을 포함한 전체 실행 가능한 코드는 아래 링크에서 찾을 수 있습니다.)*
 
 ---
 
-## Full Code Example
+## 전체 코드 예제
 
 ???+ "Storyflow Agent"
 
     === "Python"
     
         ```python
-        # Full runnable code for the StoryFlowAgent example
+        # StoryFlowAgent 예제의 전체 실행 가능한 코드
         --8<-- "examples/python/snippets/agents/custom-agent/storyflow_agent.py"
         ```
     
     === "Java"
     
         ```java
-        # Full runnable code for the StoryFlowAgent example
+        # StoryFlowAgent 예제의 전체 실행 가능한 코드
         --8<-- "examples/java/snippets/src/main/java/agents/StoryFlowAgentExample.java:full_code"
         ```

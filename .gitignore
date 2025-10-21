@@ -183,3 +183,4 @@ docs/site
 
 # Claude Code
 .claude
+**/.env

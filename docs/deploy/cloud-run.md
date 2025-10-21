@@ -1,100 +1,118 @@
-# Deploy to Cloud Run
+# Cloud Run에 배포
 
-[Cloud Run](https://cloud.google.com/run)
-is a fully managed platform that enables you to run your code directly on top of Google's scalable infrastructure.
+## 요약
 
-To deploy your agent, you can use either the `adk deploy cloud_run` command _(recommended for Python)_, or with `gcloud run deploy` command through Cloud Run.
+[Cloud Run](https://cloud.google.com/run)은 Google의 확장 가능한 인프라 위에서 직접 코드를 실행할 수 있게 해주는 완전 관리형 플랫폼입니다. ADK 에이전트를 Cloud Run에 배포하여 확장 가능하고 안정적인 환경에서 실행할 수 있습니다.
 
-## Agent sample
+**주요 배포 방법:**
+- **Python**: `adk deploy cloud_run` 명령어 (권장) 또는 `gcloud run deploy` 명령어
+- **Java**: `gcloud run deploy` 명령어와 Dockerfile 사용
 
-For each of the commands, we will reference a the `Capital Agent` sample defined on the [LLM agent](../agents/llm-agents.md) page. We will assume it's in a directory (eg: `capital_agent`).
+**배포 페이로드:**
+- ADK 에이전트 코드
+- 에이전트 코드에서 선언된 종속성
+- 에이전트가 사용하는 ADK API 서버 코드 버전
+- 선택적으로 ADK 웹 사용자 인터페이스 라이브러리 (`--with_ui` 옵션)
 
-To proceed, confirm that your agent code is configured as follows:
+**테스트 방법:**
+- UI 테스트: 웹 브라우저에서 직접 상호작용
+- API 테스트: curl을 사용한 프로그래밍 방식 상호작용
+
+**주요 특징:**
+- 완전 관리형 서비스
+- 자동 스케일링
+- 컨테이너 기반 배포
+- 인증 및 비인증 액세스 지원
+
+## Cloud Run에 배포
+
+## 에이전트 샘플
+
+각 명령어에 대해 [LLM 에이전트](../agents/llm-agents.md) 페이지에 정의된 `Capital Agent` 샘플을 참조합니다. 디렉토리(예: `capital_agent`)에 있다고 가정합니다.
+
+진행하려면 에이전트 코드가 다음과 같이 구성되어 있는지 확인하세요:
 
 === "Python"
 
-    1. Agent code is in a file called `agent.py` within your agent directory.
-    2. Your agent variable is named `root_agent`.
-    3. `__init__.py` is within your agent directory and contains `from . import agent`.
-    4. Your `requirements.txt` file is present in the agent directory.
+    1. 에이전트 코드는 에이전트 디렉토리 내의 `agent.py`라는 파일에 있습니다.
+    2. 에이전트 변수는 `root_agent`라는 이름입니다.
+    3. `__init__.py`가 에이전트 디렉토리 내에 있고 `from . import agent`를 포함합니다.
+    4. `requirements.txt` 파일이 에이전트 디렉토리에 있습니다.
 
 === "Java"
 
-    1. Agent code is in a file called `CapitalAgent.java` within your agent directory.
-    2. Your agent variable is global and follows the format `public static final BaseAgent ROOT_AGENT`.
-    3. Your agent definition is present in a static class method.
+    1. 에이전트 코드는 에이전트 디렉토리 내의 `CapitalAgent.java`라는 파일에 있습니다.
+    2. 에이전트 변수는 전역이며 `public static final BaseAgent ROOT_AGENT` 형식을 따릅니다.
+    3. 에이전트 정의가 정적 클래스 메서드에 있습니다.
 
-    Refer to the following section for more details. You can also find a [sample app](https://github.com/google/adk-docs/tree/main/examples/java/cloud-run) in the Github repo.
+    자세한 내용은 다음 섹션을 참조하세요. Github 저장소에서 [샘플 앱](https://github.com/google/adk-docs/tree/main/examples/java/cloud-run)을 찾을 수도 있습니다.
 
-## Environment variables
+## 환경 변수
 
-Set your environment variables as described in the [Setup and Installation](../get-started/installation.md) guide.
+[설정 및 설치](../get-started/installation.md) 가이드에 설명된 대로 환경 변수를 설정하세요.
 
 ```bash
 export GOOGLE_CLOUD_PROJECT=your-project-id
-export GOOGLE_CLOUD_LOCATION=us-central1 # Or your preferred location
+export GOOGLE_CLOUD_LOCATION=us-central1 # 또는 선호하는 위치
 export GOOGLE_GENAI_USE_VERTEXAI=True
 ```
 
-_(Replace `your-project-id` with your actual GCP project ID)_
+_(`your-project-id`를 실제 GCP 프로젝트 ID로 교체하세요)_
 
-Alternatively you can also use an API key from AI Studio
+또는 AI Studio의 API 키를 사용할 수도 있습니다
 
 ```bash
 export GOOGLE_CLOUD_PROJECT=your-project-id
-export GOOGLE_CLOUD_LOCATION=us-central1 # Or your preferred location
+export GOOGLE_CLOUD_LOCATION=us-central1 # 또는 선호하는 위치
 export GOOGLE_GENAI_USE_VERTEXAI=FALSE
 export GOOGLE_API_KEY=your-api-key
 ```
-*(Replace `your-project-id` with your actual GCP project ID and `your-api-key` with your actual API key from AI Studio)*
+*(`your-project-id`를 실제 GCP 프로젝트 ID로, `your-api-key`를 AI Studio의 실제 API 키로 교체하세요)*
 
-## Deployment payload {#payload}
+## 배포 페이로드 {#payload}
 
-When you deploy your ADK agent workflow to the Google Cloud Run,
-the following content is uploaded to the service:
+ADK 에이전트 워크플로우를 Google Cloud Run에 배포할 때 다음 내용이 서비스에 업로드됩니다:
 
-- Your ADK agent code
-- Any dependencies declared in your ADK agent code
-- ADK API server code version used by your agent
+- ADK 에이전트 코드
+- ADK 에이전트 코드에서 선언된 모든 종속성
+- 에이전트가 사용하는 ADK API 서버 코드 버전
 
-The default deployment *does not* include the ADK web user interface libraries,
-unless you specify it as deployment setting, such as the `--with_ui` option for
-`adk deploy cloud_run` command.
+기본 배포에는 `adk deploy cloud_run` 명령어의 `--with_ui` 옵션과 같은 배포 설정으로 지정하지 않는 한 ADK 웹 사용자 인터페이스 라이브러리가 *포함되지 않습니다*.
 
-## Deployment commands
+## 배포 명령어
 
 === "Python - adk CLI"
 
-    ###  adk CLI
+    ### adk CLI
 
-    The `adk deploy cloud_run` command deploys your agent code to Google Cloud Run.
+    `adk deploy cloud_run` 명령어는 에이전트 코드를 Google Cloud Run에 배포합니다.
 
-    Ensure you have authenticated with Google Cloud (`gcloud auth login` and `gcloud config set project <your-project-id>`).
+    Google Cloud에 인증되어 있는지 확인하세요 (`gcloud auth login` 및 `gcloud config set project <your-project-id>`).
 
-    #### Setup environment variables
+    #### 환경 변수 설정
 
-    Optional but recommended: Setting environment variables can make the deployment commands cleaner.
+    선택사항이지만 권장: 환경 변수를 설정하면 배포 명령어를 더 깔끔하게 만들 수 있습니다.
 
     ```bash
-    # Set your Google Cloud Project ID
+    # Google Cloud 프로젝트 ID 설정
     export GOOGLE_CLOUD_PROJECT="your-gcp-project-id"
 
-    # Set your desired Google Cloud Location
-    export GOOGLE_CLOUD_LOCATION="us-central1" # Example location
+    # 원하는 Google Cloud 위치 설정
+    export GOOGLE_CLOUD_LOCATION="us-central1" # 예시 위치
 
-    # Set the path to your agent code directory
-    export AGENT_PATH="./capital_agent" # Assuming capital_agent is in the current directory
+    # 에이전트 코드 디렉토리 경로 설정
+    export AGENT_PATH="./capital_agent" # capital_agent가 현재 디렉토리에 있다고 가정
 
-    # Set a name for your Cloud Run service (optional)
+    # Cloud Run 서비스 이름 설정 (선택사항)
     export SERVICE_NAME="capital-agent-service"
 
-    # Set an application name (optional)
+    # 애플리케이션 이름 설정 (선택사항)
     export APP_NAME="capital-agent-app"
     ```
 
-    #### Command usage
+    #### 명령어 사용법
 
-    ##### Minimal command
+    ##### 최소 명령어
 
     ```bash
     adk deploy cloud_run \
@@ -103,7 +121,7 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
     $AGENT_PATH
     ```
 
-    ##### Full command with optional flags
+    ##### 선택적 플래그가 포함된 전체 명령어
 
     ```bash
     adk deploy cloud_run \
@@ -115,57 +133,57 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
     $AGENT_PATH
     ```
 
-    ##### Arguments
+    ##### 인수
 
-    * `AGENT_PATH`: (Required) Positional argument specifying the path to the directory containing your agent's source code (e.g., `$AGENT_PATH` in the examples, or `capital_agent/`). This directory must contain at least an `__init__.py` and your main agent file (e.g., `agent.py`).
+    * `AGENT_PATH`: (필수) 에이전트의 소스 코드가 포함된 디렉토리 경로를 지정하는 위치 인수 (예: 예시의 `$AGENT_PATH` 또는 `capital_agent/`). 이 디렉토리에는 최소한 `__init__.py`와 메인 에이전트 파일(예: `agent.py`)이 포함되어야 합니다.
 
-    ##### Options
+    ##### 옵션
 
-    * `--project TEXT`: (Required) Your Google Cloud project ID (e.g., `$GOOGLE_CLOUD_PROJECT`).
-    * `--region TEXT`: (Required) The Google Cloud location for deployment (e.g., `$GOOGLE_CLOUD_LOCATION`, `us-central1`).
-    * `--service_name TEXT`: (Optional) The name for the Cloud Run service (e.g., `$SERVICE_NAME`). Defaults to `adk-default-service-name`.
-    * `--app_name TEXT`: (Optional) The application name for the ADK API server (e.g., `$APP_NAME`). Defaults to the name of the directory specified by `AGENT_PATH` (e.g., `capital_agent` if `AGENT_PATH` is `./capital_agent`).
-    * `--agent_engine_id TEXT`: (Optional) If you are using a managed session service via Vertex AI Agent Engine, provide its resource ID here.
-    * `--port INTEGER`: (Optional) The port number the ADK API server will listen on within the container. Defaults to 8000.
-    * `--with_ui`: (Optional) If included, deploys the ADK dev UI alongside the agent API server. By default, only the API server is deployed.
-    * `--temp_folder TEXT`: (Optional) Specifies a directory for storing intermediate files generated during the deployment process. Defaults to a timestamped folder in the system's temporary directory. *(Note: This option is generally not needed unless troubleshooting issues).*
-    * `--help`: Show the help message and exit.
+    * `--project TEXT`: (필수) Google Cloud 프로젝트 ID (예: `$GOOGLE_CLOUD_PROJECT`).
+    * `--region TEXT`: (필수) 배포를 위한 Google Cloud 위치 (예: `$GOOGLE_CLOUD_LOCATION`, `us-central1`).
+    * `--service_name TEXT`: (선택사항) Cloud Run 서비스 이름 (예: `$SERVICE_NAME`). 기본값은 `adk-default-service-name`.
+    * `--app_name TEXT`: (선택사항) ADK API 서버의 애플리케이션 이름 (예: `$APP_NAME`). 기본값은 `AGENT_PATH`로 지정된 디렉토리 이름 (예: `AGENT_PATH`가 `./capital_agent`인 경우 `capital_agent`).
+    * `--agent_engine_id TEXT`: (선택사항) Vertex AI Agent Engine을 통해 관리되는 세션 서비스를 사용하는 경우 여기에 리소스 ID를 제공하세요.
+    * `--port INTEGER`: (선택사항) ADK API 서버가 컨테이너 내에서 수신 대기할 포트 번호입니다. 기본값은 8000.
+    * `--with_ui`: (선택사항) 포함하면 에이전트 API 서버와 함께 ADK dev UI를 배포합니다. 기본적으로는 API 서버만 배포됩니다.
+    * `--temp_folder TEXT`: (선택사항) 배포 프로세스 중에 생성된 중간 파일을 저장할 디렉토리를 지정합니다. 기본값은 시스템의 임시 디렉토리에 있는 타임스탬프가 있는 폴더입니다. *(참고: 문제 해결이 필요한 경우가 아니면 일반적으로 이 옵션은 필요하지 않습니다).*
+    * `--help`: 도움말 메시지를 표시하고 종료합니다.
 
-    ##### Authenticated access
-    During the deployment process, you might be prompted: `Allow unauthenticated invocations to [your-service-name] (y/N)?`.
+    ##### 인증된 액세스
+    배포 프로세스 중에 다음 프롬프트가 표시될 수 있습니다: `Allow unauthenticated invocations to [your-service-name] (y/N)?`.
 
-    * Enter `y` to allow public access to your agent's API endpoint without authentication.
-    * Enter `N` (or press Enter for the default) to require authentication (e.g., using an identity token as shown in the "Testing your agent" section).
+    * `y`를 입력하면 인증 없이 에이전트의 API 엔드포인트에 대한 공개 액세스를 허용합니다.
+    * `N`을 입력하거나 (기본값을 위해 Enter 키를 누르면) 인증을 요구합니다 (예: "에이전트 테스트" 섹션에 표시된 것처럼 ID 토큰 사용).
 
-    Upon successful execution, the command will deploy your agent to Cloud Run and provide the URL of the deployed service.
+    성공적으로 실행되면 명령어가 에이전트를 Cloud Run에 배포하고 배포된 서비스의 URL을 제공합니다.
 
 === "Python - gcloud CLI"
 
-    ### gcloud CLI for Python
+    ### Python용 gcloud CLI
 
-    Alternatively, you can deploy using the standard `gcloud run deploy` command with a `Dockerfile`. This method requires more manual setup compared to the `adk` command but offers flexibility, particularly if you want to embed your agent within a custom [FastAPI](https://fastapi.tiangolo.com/) application.
+    또는 `Dockerfile`과 함께 표준 `gcloud run deploy` 명령어를 사용하여 배포할 수 있습니다. 이 방법은 `adk` 명령어에 비해 더 많은 수동 설정이 필요하지만, 특히 사용자 정의 [FastAPI](https://fastapi.tiangolo.com/) 애플리케이션 내에 에이전트를 임베드하려는 경우 유연성을 제공합니다.
 
-    Ensure you have authenticated with Google Cloud (`gcloud auth login` and `gcloud config set project <your-project-id>`).
+    Google Cloud에 인증되어 있는지 확인하세요 (`gcloud auth login` 및 `gcloud config set project <your-project-id>`).
 
-    #### Project Structure
+    #### 프로젝트 구조
 
-    Organize your project files as follows:
+    프로젝트 파일을 다음과 같이 구성하세요:
 
     ```txt
     your-project-directory/
     ├── capital_agent/
     │   ├── __init__.py
-    │   └── agent.py       # Your agent code (see "Agent sample" tab)
-    ├── main.py            # FastAPI application entry point
-    ├── requirements.txt   # Python dependencies
-    └── Dockerfile         # Container build instructions
+    │   └── agent.py       # 에이전트 코드 (에이전트 샘플 탭 참조)
+    ├── main.py            # FastAPI 애플리케이션 진입점
+    ├── requirements.txt   # Python 종속성
+    └── Dockerfile         # 컨테이너 빌드 지침
     ```
 
-    Create the following files (`main.py`, `requirements.txt`, `Dockerfile`) in the root of `your-project-directory/`.
+    `your-project-directory/`의 루트에 다음 파일들(`main.py`, `requirements.txt`, `Dockerfile`)을 생성하세요.
 
-    #### Code files
+    #### 코드 파일
 
-    1. This file sets up the FastAPI application using `get_fast_api_app()` from ADK:
+    1. 이 파일은 ADK의 `get_fast_api_app()`을 사용하여 FastAPI 애플리케이션을 설정합니다:
 
         ```python title="main.py"
         import os
@@ -174,17 +192,17 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
         from fastapi import FastAPI
         from google.adk.cli.fast_api import get_fast_api_app
 
-        # Get the directory where main.py is located
+        # main.py가 위치한 디렉토리 가져오기
         AGENT_DIR = os.path.dirname(os.path.abspath(__file__))
-        # Example session service URI (e.g., SQLite)
+        # 예시 세션 서비스 URI (예: SQLite)
         SESSION_SERVICE_URI = "sqlite:///./sessions.db"
-        # Example allowed origins for CORS
+        # CORS용 예시 허용된 오리진
         ALLOWED_ORIGINS = ["http://localhost", "http://localhost:8080", "*"]
-        # Set web=True if you intend to serve a web interface, False otherwise
+        # 웹 인터페이스를 제공하려면 web=True로 설정, 그렇지 않으면 False
         SERVE_WEB_INTERFACE = True
 
-        # Call the function to get the FastAPI app instance
-        # Ensure the agent directory name ('capital_agent') matches your agent folder
+        # FastAPI 앱 인스턴스를 가져오기 위한 함수 호출
+        # 에이전트 디렉토리 이름('capital_agent')이 에이전트 폴더와 일치하는지 확인
         app: FastAPI = get_fast_api_app(
             agents_dir=AGENT_DIR,
             session_service_uri=SESSION_SERVICE_URI,
@@ -192,27 +210,27 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
             web=SERVE_WEB_INTERFACE,
         )
 
-        # You can add more FastAPI routes or configurations below if needed
-        # Example:
+        # 필요에 따라 아래에 더 많은 FastAPI 라우트나 구성을 추가할 수 있습니다
+        # 예시:
         # @app.get("/hello")
         # async def read_root():
         #     return {"Hello": "World"}
 
         if __name__ == "__main__":
-            # Use the PORT environment variable provided by Cloud Run, defaulting to 8080
+            # Cloud Run에서 제공하는 PORT 환경 변수 사용, 기본값은 8080
             uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
         ```
 
-        *Note: We specify `agent_dir` to the directory `main.py` is in and use `os.environ.get("PORT", 8080)` for Cloud Run compatibility.*
+        *참고: `agent_dir`를 `main.py`가 있는 디렉토리로 지정하고 Cloud Run 호환성을 위해 `os.environ.get("PORT", 8080)`을 사용합니다.*
 
-    2. List the necessary Python packages:
+    2. 필요한 Python 패키지를 나열합니다:
 
         ```txt title="requirements.txt"
         google-adk
-        # Add any other dependencies your agent needs
+        # 에이전트가 필요한 다른 종속성 추가
         ```
 
-    3. Define the container image:
+    3. 컨테이너 이미지를 정의합니다:
 
         ```dockerfile title="Dockerfile"
         FROM python:3.13-slim
@@ -233,26 +251,26 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
         CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port $PORT"]
         ```
 
-    #### Defining Multiple Agents
+    #### 여러 에이전트 정의
 
-    You can define and deploy multiple agents within the same Cloud Run instance by creating separate folders in the root of `your-project-directory/`. Each folder represents one agent and must define a `root_agent` in its configuration.
+    `your-project-directory/`의 루트에 별도의 폴더를 생성하여 동일한 Cloud Run 인스턴스 내에서 여러 에이전트를 정의하고 배포할 수 있습니다. 각 폴더는 하나의 에이전트를 나타내며 구성에서 `root_agent`를 정의해야 합니다.
 
-    Example structure:
+    예시 구조:
 
     ```txt
     your-project-directory/
     ├── capital_agent/
     │   ├── __init__.py
-    │   └── agent.py       # contains `root_agent` definition
+    │   └── agent.py       # `root_agent` 정의 포함
     ├── population_agent/
     │   ├── __init__.py
-    │   └── agent.py       # contains `root_agent` definition
+    │   └── agent.py       # `root_agent` 정의 포함
     └── ...
     ```
 
-    #### Deploy using `gcloud`
+    #### `gcloud`를 사용한 배포
 
-    Navigate to `your-project-directory` in your terminal.
+    터미널에서 `your-project-directory`로 이동합니다.
 
     ```bash
     gcloud run deploy capital-agent-service \
@@ -261,32 +279,32 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
     --project $GOOGLE_CLOUD_PROJECT \
     --allow-unauthenticated \
     --set-env-vars="GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT,GOOGLE_CLOUD_LOCATION=$GOOGLE_CLOUD_LOCATION,GOOGLE_GENAI_USE_VERTEXAI=$GOOGLE_GENAI_USE_VERTEXAI"
-    # Add any other necessary environment variables your agent might need
+    # 에이전트가 필요할 수 있는 다른 필요한 환경 변수 추가
     ```
 
-    * `capital-agent-service`: The name you want to give your Cloud Run service.
-    * `--source .`: Tells gcloud to build the container image from the Dockerfile in the current directory.
-    * `--region`: Specifies the deployment region.
-    * `--project`: Specifies the GCP project.
-    * `--allow-unauthenticated`: Allows public access to the service. Remove this flag for private services.
-    * `--set-env-vars`: Passes necessary environment variables to the running container. Ensure you include all variables required by ADK and your agent (like API keys if not using Application Default Credentials).
+    * `capital-agent-service`: Cloud Run 서비스에 부여하고 싶은 이름입니다.
+    * `--source .`: gcloud에게 현재 디렉토리의 Dockerfile에서 컨테이너 이미지를 빌드하도록 지시합니다.
+    * `--region`: 배포 지역을 지정합니다.
+    * `--project`: GCP 프로젝트를 지정합니다.
+    * `--allow-unauthenticated`: 서비스에 대한 공개 액세스를 허용합니다. 프라이빗 서비스의 경우 이 플래그를 제거하세요.
+    * `--set-env-vars`: 실행 중인 컨테이너에 필요한 환경 변수를 전달합니다. ADK와 에이전트가 필요한 모든 변수(Application Default Credentials를 사용하지 않는 경우 API 키 등)를 포함하는지 확인하세요.
 
-    `gcloud` will build the Docker image, push it to Google Artifact Registry, and deploy it to Cloud Run. Upon completion, it will output the URL of your deployed service.
+    `gcloud`는 Docker 이미지를 빌드하고, Google Artifact Registry에 푸시하고, Cloud Run에 배포합니다. 완료되면 배포된 서비스의 URL을 출력합니다.
 
-    For a full list of deployment options, see the [`gcloud run deploy` reference documentation](https://cloud.google.com/sdk/gcloud/reference/run/deploy).
+    배포 옵션의 전체 목록은 [`gcloud run deploy` 참조 문서](https://cloud.google.com/sdk/gcloud/reference/run/deploy)를 참조하세요.
 
 === "Java - gcloud CLI"
 
-    ### gcloud CLI for Java
+    ### Java용 gcloud CLI
 
-    You can deploy Java Agents using the standard `gcloud run deploy` command and a `Dockerfile`. This is the current recommended way to deploy Java Agents to Google Cloud Run.
+    표준 `gcloud run deploy` 명령어와 `Dockerfile`을 사용하여 Java 에이전트를 배포할 수 있습니다. 이는 Java 에이전트를 Google Cloud Run에 배포하는 현재 권장 방법입니다.
 
-    Ensure you are [authenticated](https://cloud.google.com/docs/authentication/gcloud) with Google Cloud.
-    Specifically, run the commands `gcloud auth login` and `gcloud config set project <your-project-id>` from your terminal.
+    Google Cloud에 [인증](https://cloud.google.com/docs/authentication/gcloud)되어 있는지 확인하세요.
+    특히 터미널에서 `gcloud auth login` 및 `gcloud config set project <your-project-id>` 명령어를 실행하세요.
 
-    #### Project Structure
+    #### 프로젝트 구조
 
-    Organize your project files as follows:
+    프로젝트 파일을 다음과 같이 구성하세요:
 
     ```txt
     your-project-directory/
@@ -295,26 +313,24 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
     │       └── java/
     │             └── agents/
     │                 ├── capitalagent/
-    │                     └── CapitalAgent.java    # Your agent code
-    ├── pom.xml                                    # Java adk and adk-dev dependencies
-    └── Dockerfile                                 # Container build instructions
+    │                     └── CapitalAgent.java    # 에이전트 코드
+    ├── pom.xml                                    # Java adk 및 adk-dev 종속성
+    └── Dockerfile                                 # 컨테이너 빌드 지침
     ```
 
-    Create the `pom.xml` and `Dockerfile` in the root of your project directory. Your Agent code file (`CapitalAgent.java`) inside a directory as shown above.
+    프로젝트 디렉토리의 루트에 `pom.xml`과 `Dockerfile`을 생성하세요. 위에 표시된 대로 디렉토리 내에 에이전트 코드 파일(`CapitalAgent.java`)이 있습니다.
 
-    #### Code files
+    #### 코드 파일
 
-    1. This is our Agent definition. This is the same code as present in [LLM agent](../agents/llm-agents.md) with two caveats:
+    1. 이것은 우리의 에이전트 정의입니다. 이는 [LLM 에이전트](../agents/llm-agents.md)에 있는 것과 동일한 코드이지만 두 가지 주의사항이 있습니다:
 
-           * The Agent is now initialized as a **global public static final variable**.
+           * 에이전트가 이제 **전역 public static final 변수**로 초기화됩니다.
 
-           * The definition of the agent can be exposed in a static method or inlined during declaration.
+           * 에이전트의 정의는 정적 메서드에서 노출되거나 선언 중에 인라인으로 작성될 수 있습니다.
 
-        See the code for the `CapitalAgent` example in the 
-        [examples](https://github.com/google/adk-docs/blob/main/examples/java/cloud-run/src/main/java/agents/capitalagent/CapitalAgent.java) 
-        repository.
+        [예시](https://github.com/google/adk-docs/blob/main/examples/java/cloud-run/src/main/java/agents/capitalagent/CapitalAgent.java) 저장소에서 `CapitalAgent` 예시의 코드를 참조하세요.
 
-    2. Add the following dependencies and plugin to the pom.xml file.
+    2. pom.xml 파일에 다음 종속성과 플러그인을 추가합니다.
 
         ```xml title="pom.xml"
         <dependencies>
@@ -341,15 +357,15 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
         </plugin>
         ```
 
-    3.  Define the container image:
+    3.  컨테이너 이미지를 정의합니다:
 
         ```dockerfile title="Dockerfile"
         --8<-- "examples/java/cloud-run/Dockerfile"
         ```
 
-    #### Deploy using `gcloud`
+    #### `gcloud`를 사용한 배포
 
-    Navigate to `your-project-directory` in your terminal.
+    터미널에서 `your-project-directory`로 이동합니다.
 
     ```bash
     gcloud run deploy capital-agent-service \
@@ -358,89 +374,89 @@ unless you specify it as deployment setting, such as the `--with_ui` option for
     --project $GOOGLE_CLOUD_PROJECT \
     --allow-unauthenticated \
     --set-env-vars="GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT,GOOGLE_CLOUD_LOCATION=$GOOGLE_CLOUD_LOCATION,GOOGLE_GENAI_USE_VERTEXAI=$GOOGLE_GENAI_USE_VERTEXAI"
-    # Add any other necessary environment variables your agent might need
+    # 에이전트가 필요할 수 있는 다른 필요한 환경 변수 추가
     ```
 
-    * `capital-agent-service`: The name you want to give your Cloud Run service.
-    * `--source .`: Tells gcloud to build the container image from the Dockerfile in the current directory.
-    * `--region`: Specifies the deployment region.
-    * `--project`: Specifies the GCP project.
-    * `--allow-unauthenticated`: Allows public access to the service. Remove this flag for private services.
-    * `--set-env-vars`: Passes necessary environment variables to the running container. Ensure you include all variables required by ADK and your agent (like API keys if not using Application Default Credentials).
+    * `capital-agent-service`: Cloud Run 서비스에 부여하고 싶은 이름입니다.
+    * `--source .`: gcloud에게 현재 디렉토리의 Dockerfile에서 컨테이너 이미지를 빌드하도록 지시합니다.
+    * `--region`: 배포 지역을 지정합니다.
+    * `--project`: GCP 프로젝트를 지정합니다.
+    * `--allow-unauthenticated`: 서비스에 대한 공개 액세스를 허용합니다. 프라이빗 서비스의 경우 이 플래그를 제거하세요.
+    * `--set-env-vars`: 실행 중인 컨테이너에 필요한 환경 변수를 전달합니다. ADK와 에이전트가 필요한 모든 변수(Application Default Credentials를 사용하지 않는 경우 API 키 등)를 포함하는지 확인하세요.
 
-    `gcloud` will build the Docker image, push it to Google Artifact Registry, and deploy it to Cloud Run. Upon completion, it will output the URL of your deployed service.
+    `gcloud`는 Docker 이미지를 빌드하고, Google Artifact Registry에 푸시하고, Cloud Run에 배포합니다. 완료되면 배포된 서비스의 URL을 출력합니다.
 
-    For a full list of deployment options, see the [`gcloud run deploy` reference documentation](https://cloud.google.com/sdk/gcloud/reference/run/deploy).
+    배포 옵션의 전체 목록은 [`gcloud run deploy` 참조 문서](https://cloud.google.com/sdk/gcloud/reference/run/deploy)를 참조하세요.
 
-## Testing your agent
+## 에이전트 테스트
 
-Once your agent is deployed to Cloud Run, you can interact with it via the deployed UI (if enabled) or directly with its API endpoints using tools like `curl`. You'll need the service URL provided after deployment.
+에이전트가 Cloud Run에 배포되면 배포된 UI(활성화된 경우)를 통해 또는 `curl`과 같은 도구를 사용하여 API 엔드포인트에 직접 상호작용할 수 있습니다. 배포 후 제공된 서비스 URL이 필요합니다.
 
-=== "UI Testing"
+=== "UI 테스트"
 
-    ### UI Testing
+    ### UI 테스트
 
-    If you deployed your agent with the UI enabled:
+    UI가 활성화된 상태로 에이전트를 배포한 경우:
 
-    *   **adk CLI:** You included the `--with_ui` flag during deployment.
-    *   **gcloud CLI:** You set `SERVE_WEB_INTERFACE = True` in your `main.py`.
+    *   **adk CLI:** 배포 중에 `--with_ui` 플래그를 포함했습니다.
+    *   **gcloud CLI:** `main.py`에서 `SERVE_WEB_INTERFACE = True`로 설정했습니다.
 
-    You can test your agent by simply navigating to the Cloud Run service URL provided after deployment in your web browser.
+    웹 브라우저에서 배포 후 제공된 Cloud Run 서비스 URL로 이동하여 에이전트를 테스트할 수 있습니다.
 
     ```bash
-    # Example URL format
+    # 예시 URL 형식
     # https://your-service-name-abc123xyz.a.run.app
     ```
 
-    The ADK dev UI allows you to interact with your agent, manage sessions, and view execution details directly in the browser.
+    ADK dev UI를 통해 브라우저에서 직접 에이전트와 상호작용하고, 세션을 관리하고, 실행 세부사항을 볼 수 있습니다.
 
-    To verify your agent is working as intended, you can:
+    에이전트가 의도한 대로 작동하는지 확인하려면:
 
-    1. Select your agent from the dropdown menu.
-    2. Type a message and verify that you receive an expected response from your agent.
+    1. 드롭다운 메뉴에서 에이전트를 선택합니다.
+    2. 메시지를 입력하고 에이전트로부터 예상된 응답을 받는지 확인합니다.
 
-    If you experience any unexpected behavior, check the [Cloud Run](https://console.cloud.google.com/run) console logs.
+    예상치 못한 동작이 발생하면 [Cloud Run](https://console.cloud.google.com/run) 콘솔 로그를 확인하세요.
 
-=== "API Testing (curl)"
+=== "API 테스트 (curl)"
 
-    ### API Testing (curl)
+    ### API 테스트 (curl)
 
-    You can interact with the agent's API endpoints using tools like `curl`. This is useful for programmatic interaction or if you deployed without the UI.
+    `curl`과 같은 도구를 사용하여 에이전트의 API 엔드포인트와 상호작용할 수 있습니다. 이는 프로그래밍 방식 상호작용이나 UI 없이 배포한 경우에 유용합니다.
 
-    You'll need the service URL provided after deployment and potentially an identity token for authentication if your service isn't set to allow unauthenticated access.
+    배포 후 제공된 서비스 URL과 서비스가 비인증 액세스를 허용하도록 설정되지 않은 경우 인증을 위한 ID 토큰이 필요할 수 있습니다.
 
-    #### Set the application URL
+    #### 애플리케이션 URL 설정
 
-    Replace the example URL with the actual URL of your deployed Cloud Run service.
+    예시 URL을 배포된 Cloud Run 서비스의 실제 URL로 교체하세요.
 
     ```bash
     export APP_URL="YOUR_CLOUD_RUN_SERVICE_URL"
-    # Example: export APP_URL="https://adk-default-service-name-abc123xyz.a.run.app"
+    # 예시: export APP_URL="https://adk-default-service-name-abc123xyz.a.run.app"
     ```
 
-    #### Get an identity token (if needed)
+    #### ID 토큰 가져오기 (필요한 경우)
 
-    If your service requires authentication (i.e., you didn't use `--allow-unauthenticated` with `gcloud` or answered 'N' to the prompt with `adk`), obtain an identity token.
+    서비스에 인증이 필요한 경우 (즉, `gcloud`와 함께 `--allow-unauthenticated`를 사용하지 않았거나 `adk` 프롬프트에 'N'으로 답한 경우) ID 토큰을 얻으세요.
 
     ```bash
     export TOKEN=$(gcloud auth print-identity-token)
     ```
 
-    *If your service allows unauthenticated access, you can omit the `-H "Authorization: Bearer $TOKEN"` header from the `curl` commands below.*
+    *서비스가 비인증 액세스를 허용하는 경우 아래 `curl` 명령어에서 `-H "Authorization: Bearer $TOKEN"` 헤더를 생략할 수 있습니다.*
 
-    #### List available apps
+    #### 사용 가능한 앱 나열
 
-    Verify the deployed application name.
+    배포된 애플리케이션 이름을 확인합니다.
 
     ```bash
     curl -X GET -H "Authorization: Bearer $TOKEN" $APP_URL/list-apps
     ```
 
-    *(Adjust the `app_name` in the following commands based on this output if needed. The default is often the agent directory name, e.g., `capital_agent`)*.
+    *(필요한 경우 다음 명령어의 `app_name`을 이 출력에 따라 조정하세요. 기본값은 종종 에이전트 디렉토리 이름입니다. 예: `capital_agent`)*.
 
-    #### Create or Update a Session
+    #### 세션 생성 또는 업데이트
 
-    Initialize or update the state for a specific user and session. Replace `capital_agent` with your actual app name if different. The values `user_123` and `session_abc` are example identifiers; you can replace them with your desired user and session IDs.
+    특정 사용자와 세션에 대한 상태를 초기화하거나 업데이트합니다. 다른 경우 `capital_agent`를 실제 앱 이름으로 교체하세요. 값 `user_123`과 `session_abc`는 예시 식별자입니다. 원하는 사용자 및 세션 ID로 교체할 수 있습니다.
 
     ```bash
     curl -X POST -H "Authorization: Bearer $TOKEN" \
@@ -449,9 +465,9 @@ Once your agent is deployed to Cloud Run, you can interact with it via the deplo
         -d '{"state": {"preferred_language": "English", "visit_count": 5}}'
     ```
 
-    #### Run the Agent
+    #### 에이전트 실행
 
-    Send a prompt to your agent. Replace `capital_agent` with your app name and adjust the user/session IDs and prompt as needed.
+    에이전트에게 프롬프트를 전송합니다. 필요에 따라 `capital_agent`를 앱 이름으로 교체하고 사용자/세션 ID와 프롬프트를 조정하세요.
 
     ```bash
     curl -X POST -H "Authorization: Bearer $TOKEN" \
@@ -471,5 +487,5 @@ Once your agent is deployed to Cloud Run, you can interact with it via the deplo
         }'
     ```
 
-    * Set `"streaming": true` if you want to receive Server-Sent Events (SSE).
-    * The response will contain the agent's execution events, including the final answer.
+    * Server-Sent Events (SSE)를 받으려면 `"streaming": true`로 설정하세요.
+    * 응답에는 최종 답변을 포함한 에이전트의 실행 이벤트가 포함됩니다.

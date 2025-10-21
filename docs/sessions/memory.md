@@ -1,138 +1,152 @@
-# Memory: Long-Term Knowledge with `MemoryService`
+# Memory: `MemoryService`를 통한 장기 지식
 
-![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="This feature is currently available for Python. Java support is planned/ coming soon."}
+![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="이 기능은 현재 Python에서 사용 가능합니다. Java 지원은 계획 중입니다."}
 
-We've seen how `Session` tracks the history (`events`) and temporary data (`state`) for a *single, ongoing conversation*. But what if an agent needs to recall information from *past* conversations or access external knowledge bases? This is where the concept of **Long-Term Knowledge** and the **`MemoryService`** come into play.
+## 요약
 
-Think of it this way:
+이 문서는 ADK의 `MemoryService`에 대해 설명합니다. `MemoryService`는 과거 대화나 외부 지식 베이스에서 정보를 기억하고 검색할 수 있는 장기 지식 저장소를 제공합니다.
 
-* **`Session` / `State`:** Like your short-term memory during one specific chat.  
-* **Long-Term Knowledge (`MemoryService`)**: Like a searchable archive or knowledge library the agent can consult, potentially containing information from many past chats or other sources.
+주요 내용:
+- **MemoryService 역할**: 검색 가능한 장기 지식 저장소 관리 (`add_session_to_memory`, `search_memory`)
+- **구현 옵션**: `InMemoryMemoryService` (프로토타이핑용), `VertexAiMemoryBankService` (프로덕션용)
+- **작동 방식**: 세션 정보 수집 → 지식 저장소에 저장 → 검색 쿼리를 통한 정보 검색
+- **고급 개념**: 다중 메모리 서비스 사용, 메모리 워크플로우 내부 동작
 
-## The `MemoryService` Role
+Memory는 Session의 단기 기억과 달리 여러 대화에 걸친 장기 지식을 관리하여 agent가 과거 경험을 학습하고 활용할 수 있게 해줍니다.
 
-The `BaseMemoryService` defines the interface for managing this searchable, long-term knowledge store. Its primary responsibilities are:
+---
 
-1. **Ingesting Information (`add_session_to_memory`):** Taking the contents of a (usually completed) `Session` and adding relevant information to the long-term knowledge store.  
-2. **Searching Information (`search_memory`):** Allowing an agent (typically via a `Tool`) to query the knowledge store and retrieve relevant snippets or context based on a search query.
+`Session`이 *단일, 진행 중인 대화*에 대한 기록(`events`)과 임시 데이터(`state`)를 추적하는 방법을 살펴보았습니다. 하지만 agent가 *과거* 대화에서 정보를 기억하거나 외부 지식 베이스에 액세스해야 한다면 어떻게 될까요? 바로 여기서 **장기 지식**과 **`MemoryService`** 개념이 작동합니다.
 
-## Choosing the Right Memory Service
+이렇게 생각해보세요:
 
-The ADK offers two distinct `MemoryService` implementations, each tailored to different use cases. Use the table below to decide which is the best fit for your agent.
+* **`Session` / `State`:** 특정 채팅 중의 단기 기억과 같습니다.  
+* **장기 지식 (`MemoryService`)**: agent가 상담할 수 있는 검색 가능한 아카이브나 지식 라이브러리와 같으며, 많은 과거 채팅이나 다른 소스의 정보를 잠재적으로 포함할 수 있습니다.
 
-| **Feature** | **InMemoryMemoryService** | **[NEW!] VertexAiMemoryBankService** |
+## `MemoryService` 역할
+
+`BaseMemoryService`는 이 검색 가능한 장기 지식 저장소를 관리하기 위한 인터페이스를 정의합니다. 주요 책임은 다음과 같습니다:
+
+1. **정보 수집 (`add_session_to_memory`):** (일반적으로 완료된) `Session`의 내용을 가져와서 관련 정보를 장기 지식 저장소에 추가합니다.  
+2. **정보 검색 (`search_memory`):** agent(일반적으로 `Tool`을 통해)가 지식 저장소를 쿼리하고 검색 쿼리를 기반으로 관련 스니펫이나 컨텍스트를 검색할 수 있게 합니다.
+
+## 적절한 Memory Service 선택
+
+ADK는 서로 다른 사용 사례에 맞춤화된 두 가지 고유한 `MemoryService` 구현을 제공합니다. 아래 표를 사용하여 agent에 가장 적합한 것을 결정하세요.
+
+| **기능** | **InMemoryMemoryService** | **[NEW!] VertexAiMemoryBankService** |
 | :--- | :--- | :--- |
-| **Persistence** | None (data is lost on restart) | Yes (Managed by Vertex AI) |
-| **Primary Use Case** | Prototyping, local development, and simple testing. | Building meaningful, evolving memories from user conversations. |
-| **Memory Extraction** | Stores full conversation | Extracts [meaningful information](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/memory-bank/generate-memories) from conversations and consolidates it with existing memories (powered by LLM) |
-| **Search Capability** | Basic keyword matching. | Advanced semantic search. |
-| **Setup Complexity** | None. It's the default. | Low. Requires an [Agent Engine](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/memory-bank/overview) in Vertex AI. |
-| **Dependencies** | None. | Google Cloud Project, Vertex AI API |
-| **When to use it** | When you want to search across multiple sessions’ chat histories for prototyping. | When you want your agent to remember and learn from past interactions. |
+| **지속성** | 없음 (재시작 시 데이터 손실) | 예 (Vertex AI에서 관리) |
+| **주요 사용 사례** | 프로토타이핑, 로컬 개발, 간단한 테스트. | 사용자 대화에서 의미 있는, 진화하는 기억 구축. |
+| **메모리 추출** | 전체 대화 저장 | 대화에서 [의미 있는 정보](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/memory-bank/generate-memories)를 추출하고 기존 기억과 통합 (LLM 기반) |
+| **검색 기능** | 기본 키워드 매칭. | 고급 의미 검색. |
+| **설정 복잡성** | 없음. 기본값입니다. | 낮음. Vertex AI에서 [Agent Engine](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/memory-bank/overview)이 필요합니다. |
+| **의존성** | 없음. | Google Cloud Project, Vertex AI API |
+| **사용 시기** | 프로토타이핑을 위해 여러 세션의 채팅 기록을 검색하고 싶을 때. | agent가 과거 상호작용을 기억하고 학습하기를 원할 때. |
 
 ## In-Memory Memory
 
-The `InMemoryMemoryService` stores session information in the application's memory and performs basic keyword matching for searches. It requires no setup and is best for prototyping and simple testing scenarios where persistence isn't required.
+`InMemoryMemoryService`는 애플리케이션의 메모리에 세션 정보를 저장하고 검색을 위한 기본 키워드 매칭을 수행합니다. 설정이 필요하지 않으며 지속성이 필요하지 않은 프로토타이핑과 간단한 테스트 시나리오에 가장 적합합니다.
 
 ```py
 from google.adk.memory import InMemoryMemoryService
 memory_service = InMemoryMemoryService()
 ```
 
-**Example: Adding and Searching Memory**
+**예제: 메모리 추가 및 검색**
 
-This example demonstrates the basic flow using the `InMemoryMemoryService` for simplicity.
+이 예제는 간단함을 위해 `InMemoryMemoryService`를 사용한 기본 흐름을 보여줍니다.
 
-??? "Full Code"
+??? "전체 코드"
 
     ```py
     import asyncio
     from google.adk.agents import LlmAgent
     from google.adk.sessions import InMemorySessionService, Session
-    from google.adk.memory import InMemoryMemoryService # Import MemoryService
+    from google.adk.memory import InMemoryMemoryService # MemoryService 가져오기
     from google.adk.runners import Runner
-    from google.adk.tools import load_memory # Tool to query memory
+    from google.adk.tools import load_memory # 메모리를 쿼리하는 도구
     from google.genai.types import Content, Part
 
-    # --- Constants ---
+    # --- 상수 ---
     APP_NAME = "memory_example_app"
     USER_ID = "mem_user"
-    MODEL = "gemini-2.0-flash" # Use a valid model
+    MODEL = "gemini-2.0-flash" # 유효한 모델 사용
 
-    # --- Agent Definitions ---
-    # Agent 1: Simple agent to capture information
+    # --- Agent 정의 ---
+    # Agent 1: 정보를 캡처하는 간단한 agent
     info_capture_agent = LlmAgent(
         model=MODEL,
         name="InfoCaptureAgent",
-        instruction="Acknowledge the user's statement.",
+        instruction="사용자의 진술을 인정하세요.",
     )
 
-    # Agent 2: Agent that can use memory
+    # Agent 2: 메모리를 사용할 수 있는 agent
     memory_recall_agent = LlmAgent(
         model=MODEL,
         name="MemoryRecallAgent",
-        instruction="Answer the user's question. Use the 'load_memory' tool "
-                    "if the answer might be in past conversations.",
-        tools=[load_memory] # Give the agent the tool
+        instruction="사용자의 질문에 답하세요. 답이 과거 대화에 있을 수 있다면 "
+                    "'load_memory' 도구를 사용하세요.",
+        tools=[load_memory] # agent에게 도구 제공
     )
 
-    # --- Services ---
-    # Services must be shared across runners to share state and memory
+    # --- 서비스 ---
+    # 서비스는 상태와 메모리를 공유하기 위해 runner 간에 공유되어야 함
     session_service = InMemorySessionService()
-    memory_service = InMemoryMemoryService() # Use in-memory for demo
+    memory_service = InMemoryMemoryService() # 데모용 in-memory 사용
 
     async def run_scenario():
-        # --- Scenario ---
+        # --- 시나리오 ---
 
-        # Turn 1: Capture some information in a session
-        print("--- Turn 1: Capturing Information ---")
+        # 턴 1: 세션에서 일부 정보 캡처
+        print("--- 턴 1: 정보 캡처 ---")
         runner1 = Runner(
-            # Start with the info capture agent
+            # 정보 캡처 agent로 시작
             agent=info_capture_agent,
             app_name=APP_NAME,
             session_service=session_service,
-            memory_service=memory_service # Provide the memory service to the Runner
+            memory_service=memory_service # Runner에 메모리 서비스 제공
         )
         session1_id = "session_info"
         await runner1.session_service.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=session1_id)
-        user_input1 = Content(parts=[Part(text="My favorite project is Project Alpha.")], role="user")
+        user_input1 = Content(parts=[Part(text="내가 가장 좋아하는 프로젝트는 Project Alpha입니다.")], role="user")
 
-        # Run the agent
-        final_response_text = "(No final response)"
+        # agent 실행
+        final_response_text = "(최종 응답 없음)"
         async for event in runner1.run_async(user_id=USER_ID, session_id=session1_id, new_message=user_input1):
             if event.is_final_response() and event.content and event.content.parts:
                 final_response_text = event.content.parts[0].text
-        print(f"Agent 1 Response: {final_response_text}")
+        print(f"Agent 1 응답: {final_response_text}")
 
-        # Get the completed session
+        # 완료된 세션 가져오기
         completed_session1 = await runner1.session_service.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session1_id)
 
-        # Add this session's content to the Memory Service
-        print("\n--- Adding Session 1 to Memory ---")
+        # 이 세션의 내용을 Memory Service에 추가
+        print("\n--- 세션 1을 메모리에 추가 ---")
         await memory_service.add_session_to_memory(completed_session1)
-        print("Session added to memory.")
+        print("세션이 메모리에 추가되었습니다.")
 
-        # Turn 2: Recall the information in a new session
-        print("\n--- Turn 2: Recalling Information ---")
+        # 턴 2: 새 세션에서 정보 회상
+        print("\n--- 턴 2: 정보 회상 ---")
         runner2 = Runner(
-            # Use the second agent, which has the memory tool
+            # 메모리 도구가 있는 두 번째 agent 사용
             agent=memory_recall_agent,
             app_name=APP_NAME,
-            session_service=session_service, # Reuse the same service
-            memory_service=memory_service   # Reuse the same service
+            session_service=session_service, # 동일한 서비스 재사용
+            memory_service=memory_service   # 동일한 서비스 재사용
         )
         session2_id = "session_recall"
         await runner2.session_service.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=session2_id)
-        user_input2 = Content(parts=[Part(text="What is my favorite project?")], role="user")
+        user_input2 = Content(parts=[Part(text="내가 가장 좋아하는 프로젝트는 무엇인가요?")], role="user")
 
-        # Run the second agent
-        final_response_text_2 = "(No final response)"
+        # 두 번째 agent 실행
+        final_response_text_2 = "(최종 응답 없음)"
         async for event in runner2.run_async(user_id=USER_ID, session_id=session2_id, new_message=user_input2):
             if event.is_final_response() and event.content and event.content.parts:
                 final_response_text_2 = event.content.parts[0].text
-        print(f"Agent 2 Response: {final_response_text_2}")
+        print(f"Agent 2 응답: {final_response_text_2}")
 
-    # To run this example, you can use the following snippet:
+    # 이 예제를 실행하려면 다음 스니펫을 사용할 수 있습니다:
     # asyncio.run(run_scenario())
 
     # await run_scenario()
@@ -140,40 +154,40 @@ This example demonstrates the basic flow using the `InMemoryMemoryService` for s
 
 ## Vertex AI Memory Bank
 
-The `VertexAiMemoryBankService` connects your agent to [Vertex AI Memory Bank](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/memory-bank/overview), a fully managed Google Cloud service that provides sophisticated, persistent memory capabilities for conversational agents.
+`VertexAiMemoryBankService`는 agent를 [Vertex AI Memory Bank](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/memory-bank/overview)에 연결합니다. 이는 대화형 agent를 위한 정교하고 지속적인 메모리 기능을 제공하는 완전 관리형 Google Cloud 서비스입니다.
 
-### How It Works
+### 작동 방식
 
-The service automatically handles two key operations:
+서비스는 두 가지 주요 작업을 자동으로 처리합니다:
 
-*   **Generating Memories:** At the end of a conversation, the ADK sends the session's events to the Memory Bank, which intelligently processes and stores the information as "memories."
-*   **Retrieving Memories:** Your agent code can issue a search query against the Memory Bank to retrieve relevant memories from past conversations.
+*   **메모리 생성:** 대화가 끝날 때, ADK는 세션의 이벤트를 Memory Bank로 보내며, 이는 정보를 지능적으로 처리하고 "메모리"로 저장합니다.
+*   **메모리 검색:** agent 코드는 Memory Bank에 대해 검색 쿼리를 발행하여 과거 대화에서 관련 메모리를 검색할 수 있습니다.
 
-### Prerequisites
+### 사전 요구사항
 
-Before you can use this feature, you must have:
+이 기능을 사용하기 전에 다음이 있어야 합니다:
 
-1.  **A Google Cloud Project:** With the Vertex AI API enabled.
-2.  **An Agent Engine:** You need to create an Agent Engine in Vertex AI. This will provide you with the **Agent Engine ID** required for configuration.
-3.  **Authentication:** Ensure your local environment is authenticated to access Google Cloud services. The simplest way is to run:
+1.  **Google Cloud 프로젝트:** Vertex AI API가 활성화된 상태.
+2.  **Agent Engine:** Vertex AI에서 Agent Engine을 생성해야 합니다. 이는 구성에 필요한 **Agent Engine ID**를 제공합니다.
+3.  **인증:** 로컬 환경이 Google Cloud 서비스에 액세스할 수 있도록 인증되어 있는지 확인하세요. 가장 간단한 방법은 다음을 실행하는 것입니다:
     ```bash
     gcloud auth application-default login
     ```
-4.  **Environment Variables:** The service requires your Google Cloud Project ID and Location. Set them as environment variables:
+4.  **환경 변수:** 서비스에는 Google Cloud 프로젝트 ID와 위치가 필요합니다. 환경 변수로 설정하세요:
     ```bash
     export GOOGLE_CLOUD_PROJECT="your-gcp-project-id"
     export GOOGLE_CLOUD_LOCATION="your-gcp-location"
     ```
 
-### Configuration
+### 구성
 
-To connect your agent to the Memory Bank, you use the `--memory_service_uri` flag when starting the ADK server (`adk web` or `adk api_server`). The URI must be in the format `agentengine://<agent_engine_id>`.
+agent를 Memory Bank에 연결하려면 ADK 서버(`adk web` 또는 `adk api_server`)를 시작할 때 `--memory_service_uri` 플래그를 사용하세요. URI는 `agentengine://<agent_engine_id>` 형식이어야 합니다.
 
 ```bash title="bash"
 adk web path/to/your/agents_dir --memory_service_uri="agentengine://1234567890"
 ```
 
-Or, you can configure your agent to use the Memory Bank by manually instantiating the `VertexAiMemoryBankService` and passing it to the `Runner`.
+또는 `VertexAiMemoryBankService`를 수동으로 인스턴스화하고 `Runner`에 전달하여 agent가 Memory Bank를 사용하도록 구성할 수 있습니다.
 
 ```py
 from google.adk.memory import VertexAiMemoryBankService
@@ -192,13 +206,13 @@ runner = adk.Runner(
 )
 ``` 
 
-### Using Memory in Your Agent
+### Agent에서 메모리 사용
 
-With the service configured, the ADK automatically saves session data to the Memory Bank. To make your agent use this memory, you need to call the `search_memory` method from your agent's code.
+서비스가 구성되면 ADK가 자동으로 세션 데이터를 Memory Bank에 저장합니다. agent가 이 메모리를 사용하도록 하려면 agent 코드에서 `search_memory` 메서드를 호출해야 합니다.
 
-This is typically done at the beginning of a turn to fetch relevant context before generating a response.
+이는 일반적으로 응답을 생성하기 전에 관련 컨텍스트를 가져오기 위해 턴의 시작 부분에서 수행됩니다.
 
-**Example:**
+**예제:**
 
 ```python
 from google.adk.agents import Agent
@@ -206,44 +220,44 @@ from google.genai import types
 
 class MyAgent(Agent):
     async def run(self, request: types.Content, **kwargs) -> types.Content:
-        # Get the user's latest message
+        # 사용자의 최신 메시지 가져오기
         user_query = request.parts[0].text
 
-        # Search the memory for context related to the user's query
+        # 사용자의 쿼리와 관련된 컨텍스트에 대해 메모리 검색
         search_result = await self.search_memory(query=user_query)
 
-        # Create a prompt that includes the retrieved memories
-        prompt = f"Based on my memory, here's what I recall about your query: {search_result.memories}\n\nNow, please respond to: {user_query}"
+        # 검색된 메모리를 포함하는 프롬프트 생성
+        prompt = f"내 메모리에 따르면, 귀하의 쿼리에 대해 다음과 같이 기억합니다: {search_result.memories}\n\n이제 다음에 응답해 주세요: {user_query}"
 
-        # Call the LLM with the enhanced prompt
+        # 향상된 프롬프트로 LLM 호출
         return await self.llm.generate_content_async(prompt)
 ```
 
-## Advanced Concepts
+## 고급 개념
 
-### How Memory Works in Practice
+### 실제로 메모리가 작동하는 방식
 
-The memory workflow internally involves these steps:
+메모리 워크플로우는 내부적으로 다음 단계를 포함합니다:
 
-1. **Session Interaction:** A user interacts with an agent via a `Session`, managed by a `SessionService`. Events are added, and state might be updated.  
-2. **Ingestion into Memory:** At some point (often when a session is considered complete or has yielded significant information), your application calls `memory_service.add_session_to_memory(session)`. This extracts relevant information from the session's events and adds it to the long-term knowledge store (in-memory dictionary or RAG Corpus).  
-3. **Later Query:** In a *different* (or the same) session, the user might ask a question requiring past context (e.g., "What did we discuss about project X last week?").  
-4. **Agent Uses Memory Tool:** An agent equipped with a memory-retrieval tool (like the built-in `load_memory` tool) recognizes the need for past context. It calls the tool, providing a search query (e.g., "discussion project X last week").  
-5. **Search Execution:** The tool internally calls `memory_service.search_memory(app_name, user_id, query)`.  
-6. **Results Returned:** The `MemoryService` searches its store (using keyword matching or semantic search) and returns relevant snippets as a `SearchMemoryResponse` containing a list of `MemoryResult` objects (each potentially holding events from a relevant past session).  
-7. **Agent Uses Results:** The tool returns these results to the agent, usually as part of the context or function response. The agent can then use this retrieved information to formulate its final answer to the user.
+1. **세션 상호작용:** 사용자가 `SessionService`가 관리하는 `Session`을 통해 agent와 상호작용합니다. 이벤트가 추가되고 상태가 업데이트될 수 있습니다.  
+2. **메모리로 수집:** 어떤 시점(종종 세션이 완료된 것으로 간주되거나 중요한 정보를 산출했을 때)에 애플리케이션이 `memory_service.add_session_to_memory(session)`을 호출합니다. 이는 세션의 이벤트에서 관련 정보를 추출하고 장기 지식 저장소(in-memory 딕셔너리 또는 RAG Corpus)에 추가합니다.  
+3. **나중에 쿼리:** *다른* (또는 동일한) 세션에서 사용자가 과거 컨텍스트가 필요한 질문을 할 수 있습니다 (예: "지난주에 프로젝트 X에 대해 무엇을 논의했나요?").  
+4. **Agent가 메모리 도구 사용:** 메모리 검색 도구(내장 `load_memory` 도구와 같은)를 갖춘 agent가 과거 컨텍스트의 필요성을 인식합니다. 도구를 호출하여 검색 쿼리를 제공합니다 (예: "지난주 프로젝트 X 논의").  
+5. **검색 실행:** 도구가 내부적으로 `memory_service.search_memory(app_name, user_id, query)`를 호출합니다.  
+6. **결과 반환:** `MemoryService`가 저장소를 검색하고 (키워드 매칭 또는 의미 검색 사용) 관련 스니펫을 `MemoryResult` 객체 목록을 포함하는 `SearchMemoryResponse`로 반환합니다 (각각은 관련 과거 세션의 이벤트를 잠재적으로 보유).  
+7. **Agent가 결과 사용:** 도구가 이러한 결과를 agent에 반환하며, 일반적으로 컨텍스트나 함수 응답의 일부로 반환됩니다. agent는 그런 다음 이 검색된 정보를 사용하여 사용자에 대한 최종 답변을 공식화할 수 있습니다.
 
-### Can an agent have access to more than one memory service?
+### agent가 하나 이상의 메모리 서비스에 액세스할 수 있나요?
 
-*   **Through Standard Configuration: No.** The framework (`adk web`, `adk api_server`) is designed to be configured with one single memory service at a time via the `--memory_service_uri` flag. This single service is then provided to the agent and accessed through the built-in `self.search_memory()` method. From a configuration standpoint, you can only choose one backend (`InMemory`, `VertexAiMemoryBankService`) for all agents served by that process.
+*   **표준 구성을 통해: 아니요.** 프레임워크(`adk web`, `adk api_server`)는 `--memory_service_uri` 플래그를 통해 한 번에 하나의 메모리 서비스로 구성되도록 설계되었습니다. 이 단일 서비스는 그런 다음 agent에 제공되고 내장 `self.search_memory()` 메서드를 통해 액세스됩니다. 구성 관점에서, 해당 프로세스에서 제공하는 모든 agent에 대해 하나의 백엔드(`InMemory`, `VertexAiMemoryBankService`)만 선택할 수 있습니다.
 
-*   **Within Your Agent's Code: Yes, absolutely.** There is nothing preventing you from manually importing and instantiating another memory service directly inside your agent's code. This allows you to access multiple memory sources within a single agent turn.
+*   **Agent 코드 내에서: 네, 절대적으로 가능합니다.** agent 코드 내에서 직접 다른 메모리 서비스를 수동으로 가져오고 인스턴스화하는 것을 방해하는 것은 없습니다. 이를 통해 단일 agent 턴 내에서 여러 메모리 소스에 액세스할 수 있습니다.
 
-For example, your agent could use the framework-configured `VertexAiMemoryBankService` to recall conversational history, and also manually instantiate a `InMemoryMemoryService` to look up information in a technical manual.
+예를 들어, agent는 프레임워크 구성된 `VertexAiMemoryBankService`를 사용하여 대화 기록을 회상하고, 기술 매뉴얼에서 정보를 조회하기 위해 `InMemoryMemoryService`를 수동으로 인스턴스화할 수도 있습니다.
 
-#### Example: Using Two Memory Services
+#### 예제: 두 개의 메모리 서비스 사용
 
-Here’s how you could implement that in your agent's code:
+agent 코드에서 이를 구현하는 방법은 다음과 같습니다:
 
 ```python
 from google.adk.agents import Agent
@@ -255,7 +269,7 @@ class MultiMemoryAgent(Agent):
         super().__init__(**kwargs)
 
         self.memory_service = InMemoryMemoryService()
-        # Manually instantiate a second memory service for document lookups
+        # 문서 조회를 위한 두 번째 메모리 서비스를 수동으로 인스턴스화
         self.vertexai_memorybank_service = VertexAiMemoryBankService(
             project="PROJECT_ID",
             location="LOCATION",
@@ -265,19 +279,19 @@ class MultiMemoryAgent(Agent):
     async def run(self, request: types.Content, **kwargs) -> types.Content:
         user_query = request.parts[0].text
 
-        # 1. Search conversational history using the framework-provided memory
-        #    (This would be InMemoryMemoryService if configured)
+        # 1. 프레임워크 제공 메모리를 사용하여 대화 기록 검색
+        #    (구성된 경우 이것은 InMemoryMemoryService가 됨)
         conversation_context = await self.memory_service.search_memory(query=user_query)
 
-        # 2. Search the document knowledge base using the manually created service
+        # 2. 수동으로 생성된 서비스를 사용하여 문서 지식 베이스 검색
         document_context = await self.vertexai_memorybank_service.search_memory(query=user_query)
 
-        # Combine the context from both sources to generate a better response
-        prompt = "From our past conversations, I remember:\n"
+        # 두 소스의 컨텍스트를 결합하여 더 나은 응답 생성
+        prompt = "과거 대화에서 기억하는 것:\n"
         prompt += f"{conversation_context.memories}\n\n"
-        prompt += "From the technical manuals, I found:\n"
+        prompt += "기술 매뉴얼에서 찾은 것:\n"
         prompt += f"{document_context.memories}\n\n"
-        prompt += f"Based on all this, here is my answer to '{user_query}':"
+        prompt += f"이 모든 것을 바탕으로 '{user_query}'에 대한 답변은 다음과 같습니다:"
 
         return await self.llm.generate_content_async(prompt)
 ```

@@ -1,101 +1,56 @@
 # Introduction to A2A
 
-As you build more complex agentic systems, you will find that a single agent
-is often not enough. You will want to create specialized agents that can
-collaborate to solve a problem. The [**Agent2Agent (A2A) Protocol**](https://a2a-protocol.org) is the
-standard that allows these agents to communicate with each other.
+## 요약
 
-## When to Use A2A vs. Local Sub-Agents
+이 문서는 Agent2Agent (A2A) Protocol에 대한 포괄적인 소개 가이드입니다. 복잡한 에이전트 시스템을 구축할 때 단일 agent로는 충분하지 않으며, 문제를 해결하기 위해 협업할 수 있는 전문 agent들을 생성해야 합니다. 문서에서는 A2A와 로컬 sub-agent의 사용 시기, A2A 워크플로우, 구체적인 사용 사례 등을 다룹니다. 또한 ADK에서 A2A를 사용한 agent 노출(exposing)과 소비(consuming) 과정을 시각적 다이어그램과 함께 설명하여 개발자가 분산 agent 시스템을 쉽게 이해하고 구현할 수 있도록 도와줍니다.
 
-- **Local Sub-Agents:** These are agents that run *within the same application
-  process* as your main agent. They are like internal modules or libraries, used
-  to organize your code into logical, reusable components. Communication between
-  a main agent and its local sub-agents is very fast because it happens
-  directly in memory, without network overhead.
+더 복잡한 에이전트 시스템을 구축할 때 단일 agent로는 종종 충분하지 않다는 것을 알게 될 것입니다. 문제를 해결하기 위해 협업할 수 있는 전문 agent들을 생성하고 싶어할 것입니다. [**Agent2Agent (A2A) Protocol**](https://a2a-protocol.org)은 이러한 agent들이 서로 통신할 수 있게 하는 표준입니다.
 
-- **Remote Agents (A2A):** These are independent agents that run as separate
-  services, communicating over a network. A2A defines the standard protocol
-  for this communication.
+## A2A vs. 로컬 Sub-Agent 사용 시기
 
-Consider using **A2A** when:
+- **로컬 Sub-Agent:** 이들은 메인 agent와 *동일한 애플리케이션 프로세스 내에서* 실행되는 agent입니다. 내부 모듈이나 라이브러리와 같으며, 코드를 논리적이고 재사용 가능한 구성 요소로 구성하는 데 사용됩니다. 메인 agent와 로컬 sub-agent 간의 통신은 네트워크 오버헤드 없이 메모리에서 직접 발생하므로 매우 빠릅니다.
 
-- The agent you need to talk to is a **separate, standalone service** (e.g., a
-  specialized financial modeling agent).
-- The agent is maintained by a **different team or organization**.
-- You need to connect agents written in **different programming languages or
-  agent frameworks**.
-- You want to enforce a **strong, formal contract** (the A2A protocol) between
-  your system's components.
+- **원격 Agent (A2A):** 이들은 네트워크를 통해 통신하는 별도의 서비스로 실행되는 독립적인 agent입니다. A2A는 이러한 통신을 위한 표준 프로토콜을 정의합니다.
 
-### When to Use A2A: Concrete Examples
+다음과 같은 경우 **A2A**를 사용하는 것을 고려하세요:
 
-- **Integrating with a Third-Party Service:** Your main agent needs to get
-  real-time stock prices from an external financial data provider. This
-  provider exposes its data through an A2A-compatible agent.
-- **Microservices Architecture:** You have a large system broken down into
-  smaller, independent services (e.g., an Order Processing Agent, an Inventory
-  Management Agent, a Shipping Agent). A2A is ideal for these services to
-  communicate with each other across network boundaries.
-- **Cross-Language Communication:** Your core business logic is in a Python
-  agent, but you have a legacy system or a specialized component written in Java
-  that you want to integrate as an agent. A2A provides the standardized
-  communication layer.
-- **Formal API Enforcement:** You are building a platform where different teams
-  contribute agents, and you need a strict contract for how these agents
-  interact to ensure compatibility and stability.
+- 통신해야 할 agent가 **별도의 독립적인 서비스**인 경우 (예: 전문 금융 모델링 agent).
+- agent가 **다른 팀이나 조직에서 유지 관리**되는 경우.
+- **다른 프로그래밍 언어나 agent 프레임워크**로 작성된 agent를 연결해야 하는 경우.
+- 시스템 구성 요소 간에 **강력하고 공식적인 계약**(A2A 프로토콜)을 강제하고 싶은 경우.
 
-### When NOT to Use A2A: Concrete Examples (Prefer Local Sub-Agents)
+### A2A 사용 시기: 구체적인 예제
 
-- **Internal Code Organization:** You are breaking down a complex task within a
-  single agent into smaller, manageable functions or modules (e.g., a
-  `DataValidator` sub-agent that cleans input data before processing). These are
-  best handled as local sub-agents for performance and simplicity.
-- **Performance-Critical Internal Operations:** A sub-agent is responsible for a
-  high-frequency, low-latency operation that is tightly coupled with the main
-  agent's execution (e.g., a `RealTimeAnalytics` sub-agent that processes data
-  streams within the same application).
-- **Shared Memory/Context:** When sub-agents need direct access to the main
-  agent's internal state or shared memory for efficiency, A2A's network
-  overhead and serialization/deserialization would be counterproductive.
-- **Simple Helper Functions:** For small, reusable pieces of logic that don't
-  require independent deployment or complex state management, a simple function
-  or class within the same agent is more appropriate than a separate A2A agent.
+- **제3자 서비스와 통합:** 메인 agent가 외부 금융 데이터 제공업체로부터 실시간 주식 가격을 가져와야 합니다. 이 제공업체는 A2A 호환 agent를 통해 데이터를 노출합니다.
+- **마이크로서비스 아키텍처:** 큰 시스템을 더 작고 독립적인 서비스로 분해했습니다 (예: 주문 처리 Agent, 재고 관리 Agent, 배송 Agent). A2A는 이러한 서비스들이 네트워크 경계를 넘어 서로 통신하는 데 이상적입니다.
+- **크로스 언어 통신:** 핵심 비즈니스 로직은 Python agent에 있지만, Java로 작성된 레거시 시스템이나 전문 구성 요소를 agent로 통합하고 싶습니다. A2A는 표준화된 통신 계층을 제공합니다.
+- **공식 API 강제:** 다른 팀들이 agent를 기여하는 플랫폼을 구축하고 있으며, 호환성과 안정성을 보장하기 위해 이러한 agent들이 상호작용하는 방식에 대한 엄격한 계약이 필요합니다.
 
-## The A2A Workflow in ADK: A Simplified View
+### A2A를 사용하지 않아야 할 때: 구체적인 예제 (로컬 Sub-Agent 선호)
 
-Agent Development Kit (ADK) simplifies the process of building and connecting
-agents using the A2A protocol. Here's a straightforward breakdown of how it
-works:
+- **내부 코드 구성:** 단일 agent 내의 복잡한 작업을 더 작고 관리 가능한 함수나 모듈로 분해하고 있습니다 (예: 처리 전에 입력 데이터를 정리하는 `DataValidator` sub-agent). 이러한 것들은 성능과 단순성을 위해 로컬 sub-agent로 처리하는 것이 가장 좋습니다.
+- **성능이 중요한 내부 작업:** sub-agent가 메인 agent의 실행과 밀접하게 결합된 고빈도, 저지연 작업을 담당합니다 (예: 동일한 애플리케이션 내에서 데이터 스트림을 처리하는 `RealTimeAnalytics` sub-agent).
+- **공유 메모리/컨텍스트:** 효율성을 위해 sub-agent가 메인 agent의 내부 상태나 공유 메모리에 직접 액세스해야 할 때, A2A의 네트워크 오버헤드와 직렬화/역직렬화는 역효과를 낼 수 있습니다.
+- **간단한 헬퍼 함수:** 독립적인 배포나 복잡한 상태 관리가 필요하지 않은 작고 재사용 가능한 로직 조각의 경우, 별도의 A2A agent보다는 동일한 agent 내의 간단한 함수나 클래스가 더 적절합니다.
 
-1. **Making an Agent Accessible (Exposing):** You start with an existing ADK
-    agent that you want other agents to be able to interact with. The ADK
-    provides a simple way to "expose" this agent, turning it into an
-    **A2AServer**. This server acts as a public interface, allowing other agents
-    to send requests to your agent over a network. Think of it like setting up a
-    web server for your agent.
+## ADK의 A2A 워크플로우: 간소화된 보기
 
-2. **Connecting to an Accessible Agent (Consuming):** In a separate agent
-    (which could be running on the same machine or a different one), you'll use
-    a special ADK component called `RemoteA2aAgent`. This `RemoteA2aAgent` acts
-    as a client that knows how to communicate with the **A2AServer** you
-    exposed earlier. It handles all the complexities of network communication,
-    authentication, and data formatting behind the scenes.
+Agent Development Kit (ADK)는 A2A 프로토콜을 사용하여 agent를 구축하고 연결하는 과정을 단순화합니다. 작동 방식에 대한 간단한 분석은 다음과 같습니다:
 
-From your perspective as a developer, once you've set up this connection,
-interacting with the remote agent feels just like interacting with a local tool
-or function. The ADK abstracts away the network layer, making distributed agent
-systems as easy to work with as local ones.
+1. **Agent를 액세스 가능하게 만들기 (노출):** 다른 agent들이 상호작용할 수 있도록 하고 싶은 기존 ADK agent로 시작합니다. ADK는 이 agent를 "노출"하는 간단한 방법을 제공하여 이를 **A2AServer**로 변환합니다. 이 서버는 공개 인터페이스 역할을 하며, 다른 agent들이 네트워크를 통해 agent에 요청을 보낼 수 있게 합니다. agent를 위한 웹 서버를 설정하는 것과 같다고 생각하면 됩니다.
 
-## Visualizing the A2A Workflow
+2. **액세스 가능한 Agent에 연결하기 (소비):** 별도의 agent(같은 머신이나 다른 머신에서 실행될 수 있음)에서 `RemoteA2aAgent`라는 특별한 ADK 구성 요소를 사용합니다. 이 `RemoteA2aAgent`는 앞서 노출한 **A2AServer**와 통신하는 방법을 알고 있는 클라이언트 역할을 합니다. 네트워크 통신, 인증, 데이터 포맷팅의 모든 복잡성을 백그라운드에서 처리합니다.
 
-To further clarify the A2A workflow, let's look at the "before and after" for
-both exposing and consuming agents, and then the combined system.
+개발자로서의 관점에서, 이 연결을 설정한 후에는 원격 agent와 상호작용하는 것이 로컬 tool이나 함수와 상호작용하는 것과 똑같이 느껴집니다. ADK는 네트워크 계층을 추상화하여 분산 agent 시스템을 로컬 시스템만큼 쉽게 작업할 수 있게 합니다.
 
-### Exposing an Agent
+## A2A 워크플로우 시각화
 
-**Before Exposing:**
-Your agent code runs as a standalone component, but in this scenario, you want
-to expose it so that other remote agents can interact with your agent.
+A2A 워크플로우를 더 명확히 하기 위해 agent 노출과 소비 모두에 대한 "이전과 이후"를 살펴보고, 그 다음 결합된 시스템을 살펴보겠습니다.
+
+### Agent 노출
+
+**노출 전:**
+agent 코드가 독립적인 구성 요소로 실행되지만, 이 시나리오에서는 다른 원격 agent들이 agent와 상호작용할 수 있도록 노출하고 싶습니다.
 
 ```text
 +-------------------+
@@ -105,8 +60,7 @@ to expose it so that other remote agents can interact with your agent.
 ```
 
 **After Exposing:**
-Your agent code is integrated with an `A2AServer` (an ADK component), making it
-accessible over a network to other remote agents.
+agent 코드가 `A2AServer`(ADK 구성 요소)와 통합되어 다른 원격 agent들이 네트워크를 통해 액세스할 수 있게 됩니다.
 
 ```text
 +-----------------+
@@ -128,12 +82,10 @@ accessible over a network to other remote agents.
 +-----------------------------+
 ```
 
-### Consuming an Agent
+### Agent 소비
 
-**Before Consuming:**
-Your agent (referred to as the "Root Agent" in this context) is the application
-you are developing that needs to interact with a remote agent. Before
-consuming, it lacks the direct mechanism to do so.
+**소비 전:**
+agent(이 컨텍스트에서는 "Root Agent"라고 함)는 원격 agent와 상호작용해야 하는 개발 중인 애플리케이션입니다. 소비 전에는 이를 수행할 직접적인 메커니즘이 없습니다.
 
 ```text
 +----------------------+         +-------------------------------------------------------------+
@@ -142,10 +94,8 @@ consuming, it lacks the direct mechanism to do so.
 +----------------------+         +-------------------------------------------------------------+
 ```
 
-**After Consuming:**
-Your Root Agent uses a `RemoteA2aAgent` (an ADK component that acts as a
-client-side proxy for the remote agent) to establish communication with the
-remote agent.
+**소비 후:**
+Root Agent는 원격 agent와의 통신을 설정하기 위해 `RemoteA2aAgent`(원격 agent의 클라이언트 측 프록시 역할을 하는 ADK 구성 요소)를 사용합니다.
 
 ```text
 +----------------------+         +-----------------------------------+
@@ -157,13 +107,12 @@ remote agent.
                                  |  |      (External Service)     |  |
                                  |  +-----------------------------+  |
                                  +-----------------------------------+
-      (Now talks to remote agent via RemoteA2aAgent)
+      (이제 RemoteA2aAgent를 통해 원격 agent와 통신)
 ```
 
-### Final System (Combined View)
+### 최종 시스템 (결합된 보기)
 
-This diagram shows how the consuming and exposing parts connect to form a
-complete A2A system.
+이 다이어그램은 소비와 노출 부분이 어떻게 연결되어 완전한 A2A 시스템을 형성하는지 보여줍니다.
 
 ```text
 Consuming Side:
@@ -192,30 +141,25 @@ Exposing Side:
                                                +-------------------+
 ```
 
-## Concrete Use Case: Customer Service and Product Catalog Agents
+## 구체적인 사용 사례: 고객 서비스 및 제품 카탈로그 Agent
 
-Let's consider a practical example: a **Customer Service Agent** that needs to
-retrieve product information from a separate **Product Catalog Agent**.
+실용적인 예제를 고려해보겠습니다: 별도의 **제품 카탈로그 Agent**로부터 제품 정보를 검색해야 하는 **고객 서비스 Agent**입니다.
 
-### Before A2A
+### A2A 이전
 
-Initially, your Customer Service Agent might not have a direct, standardized
-way to query the Product Catalog Agent, especially if it's a separate service
-or managed by a different team.
+처음에는 고객 서비스 Agent가 제품 카탈로그 Agent를 쿼리하는 직접적이고 표준화된 방법이 없을 수 있습니다. 특히 별도의 서비스이거나 다른 팀에서 관리되는 경우 더욱 그렇습니다.
 
 ```text
 +-------------------------+         +--------------------------+
 | Customer Service Agent  |         |  Product Catalog Agent   |
 | (Needs Product Info)    |         | (Contains Product Data)  |
 +-------------------------+         +--------------------------+
-      (No direct, standardized communication)
+      (직접적이고 표준화된 통신 없음)
 ```
 
-### After A2A
+### A2A 이후
 
-By using the A2A Protocol, the Product Catalog Agent can expose its
-functionality as an A2A service. Your Customer Service Agent can then easily
-consume this service using ADK's `RemoteA2aAgent`.
+A2A 프로토콜을 사용하여 제품 카탈로그 Agent는 기능을 A2A 서비스로 노출할 수 있습니다. 그러면 고객 서비스 Agent가 ADK의 `RemoteA2aAgent`를 사용하여 이 서비스를 쉽게 소비할 수 있습니다.
 
 ```text
 +-------------------------+         +-----------------------------------+
@@ -242,15 +186,11 @@ consume this service using ADK's `RemoteA2aAgent`.
                                                +------------------------+
 ```
 
-In this setup, first, the Product Catalog Agent needs to be exposed via an A2A
-Server. Then, the Customer Service Agent can simply call methods on the
-`RemoteA2aAgent` as if it were a tool, and the ADK handles all the underlying
-communication to the Product Catalog Agent. This allows for clear separation of
-concerns and easy integration of specialized agents.
+이 설정에서 먼저 제품 카탈로그 Agent가 A2A 서버를 통해 노출되어야 합니다. 그런 다음 고객 서비스 Agent는 `RemoteA2aAgent`에서 메서드를 호출하는 것처럼 간단하게 호출할 수 있으며, ADK는 제품 카탈로그 Agent에 대한 모든 기본 통신을 처리합니다. 이를 통해 관심사의 명확한 분리와 전문 agent의 쉬운 통합이 가능합니다.
 
-## Next Steps
+## 다음 단계
 
-Now that you understand the "why" of A2A, let's dive into the "how."
+이제 A2A의 "왜"를 이해했으니 "어떻게"에 대해 알아보겠습니다.
 
-- **Continue to the next guide:**
-  [Quickstart: Exposing Your Agent](./quickstart-exposing.md)
+- **다음 가이드로 계속하기:**
+  [Quickstart: Agent 노출하기](./quickstart-exposing.md)

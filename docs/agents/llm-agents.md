@@ -1,41 +1,34 @@
 # LLM Agent
 
-The `LlmAgent` (often aliased simply as `Agent`) is a core component in ADK,
-acting as the "thinking" part of your application. It leverages the power of a
-Large Language Model (LLM) for reasoning, understanding natural language, making
-decisions, generating responses, and interacting with tools.
+## 요약
 
-Unlike deterministic [Workflow Agents](workflow-agents/index.md) that follow
-predefined execution paths, `LlmAgent` behavior is non-deterministic. It uses
-the LLM to interpret instructions and context, deciding dynamically how to
-proceed, which tools to use (if any), or whether to transfer control to another
-agent.
+이 문서는 ADK의 핵심 구성 요소인 `LlmAgent`에 대해 설명합니다. `LlmAgent`는 애플리케이션의 "사고" 부분을 담당하며, Large Language Model(LLM)의 힘을 활용하여 추론, 자연어 이해, 의사결정, 응답 생성, 도구와의 상호작용을 수행합니다.
 
-Building an effective `LlmAgent` involves defining its identity, clearly guiding
-its behavior through instructions, and equipping it with the necessary tools and
-capabilities.
+주요 구성 요소:
+- **Identity 정의**: `name`, `description`, `model` 설정
+- **Instruction**: Agent의 행동을 가이드하는 지시사항
+- **Tools**: Agent가 사용할 수 있는 외부 도구들
+- **고급 설정**: LLM 생성 설정, 데이터 구조화, 컨텍스트 관리, Planner, 코드 실행 등
 
-## Defining the Agent's Identity and Purpose
+`LlmAgent`는 비결정론적이며 동적으로 의사결정을 내리며, 효과적인 Agent 구축을 위해서는 명확한 정체성 정의, 구체적인 지시사항, 적절한 도구 제공이 필요합니다.
 
-First, you need to establish what the agent *is* and what it's *for*.
+---
 
-* **`name` (Required):** Every agent needs a unique string identifier. This
-  `name` is crucial for internal operations, especially in multi-agent systems
-  where agents need to refer to or delegate tasks to each other. Choose a
-  descriptive name that reflects the agent's function (e.g.,
-  `customer_support_router`, `billing_inquiry_agent`). Avoid reserved names like
-  `user`.
+`LlmAgent`(종종 단순히 `Agent`로 별칭됨)는 ADK의 핵심 구성 요소로, 애플리케이션의 "사고" 부분을 담당합니다. 이는 Large Language Model(LLM)의 힘을 활용하여 추론, 자연어 이해, 의사결정, 응답 생성, 도구와의 상호작용을 수행합니다.
 
-* **`description` (Optional, Recommended for Multi-Agent):** Provide a concise
-  summary of the agent's capabilities. This description is primarily used by
-  *other* LLM agents to determine if they should route a task to this agent.
-  Make it specific enough to differentiate it from peers (e.g., "Handles
-  inquiries about current billing statements," not just "Billing agent").
+미리 정의된 실행 경로를 따르는 결정론적 [Workflow Agents](workflow-agents/index.md)와 달리, `LlmAgent`의 행동은 비결정론적입니다. LLM을 사용하여 지시사항과 컨텍스트를 해석하고, 어떻게 진행할지, 어떤 도구를 사용할지(있는 경우), 또는 다른 Agent에게 제어권을 이양할지 동적으로 결정합니다.
 
-* **`model` (Required):** Specify the underlying LLM that will power this
-  agent's reasoning. This is a string identifier like `"gemini-2.0-flash"`. The
-  choice of model impacts the agent's capabilities, cost, and performance. See
-  the [Models](models.md) page for available options and considerations.
+효과적인 `LlmAgent` 구축에는 정체성 정의, 지시사항을 통한 명확한 행동 가이드, 필요한 도구와 기능 제공이 포함됩니다.
+
+## Agent의 정체성과 목적 정의하기
+
+먼저 Agent가 *무엇인지* 그리고 *무엇을 위한 것인지*를 설정해야 합니다.
+
+* **`name` (필수):** 모든 Agent는 고유한 문자열 식별자가 필요합니다. 이 `name`은 내부 작업, 특히 Agent들이 서로를 참조하거나 작업을 위임해야 하는 multi-agent 시스템에서 중요합니다. Agent의 기능을 반영하는 설명적인 이름을 선택하세요 (예: `customer_support_router`, `billing_inquiry_agent`). `user`와 같은 예약된 이름은 피하세요.
+
+* **`description` (선택사항, Multi-Agent에 권장):** Agent의 기능에 대한 간결한 요약을 제공하세요. 이 설명은 주로 *다른* LLM Agent들이 이 Agent에게 작업을 라우팅해야 하는지 결정하는 데 사용됩니다. 동료들과 구별할 수 있을 정도로 구체적으로 만드세요 (예: "현재 청구서 문의를 처리합니다"가 아니라 단순히 "Billing agent"가 아닌).
+
+* **`model` (필수):** 이 Agent의 추론을 구동할 기본 LLM을 지정하세요. 이는 `"gemini-2.0-flash"`와 같은 문자열 식별자입니다. 모델 선택은 Agent의 기능, 비용, 성능에 영향을 미칩니다. 사용 가능한 옵션과 고려사항은 [Models](models.md) 페이지를 참조하세요.
 
 === "Python"
 
@@ -63,31 +56,29 @@ First, you need to establish what the agent *is* and what it's *for*.
     ```
 
 
-## Guiding the Agent: Instructions (`instruction`)
+## Agent 가이드하기: Instructions (`instruction`)
 
-The `instruction` parameter is arguably the most critical for shaping an
-`LlmAgent`'s behavior. It's a string (or a function returning a string) that
-tells the agent:
+`instruction` 매개변수는 `LlmAgent`의 행동을 형성하는 데 가장 중요한 요소입니다. 이는 Agent에게 다음을 알려주는 문자열(또는 문자열을 반환하는 함수)입니다:
 
-* Its core task or goal.
-* Its personality or persona (e.g., "You are a helpful assistant," "You are a witty pirate").
-* Constraints on its behavior (e.g., "Only answer questions about X," "Never reveal Y").
-* How and when to use its `tools`. You should explain the purpose of each tool and the circumstances under which it should be called, supplementing any descriptions within the tool itself.
-* The desired format for its output (e.g., "Respond in JSON," "Provide a bulleted list").
+* 핵심 작업이나 목표
+* 성격이나 페르소나 (예: "당신은 도움이 되는 어시스턴트입니다", "당신은 재치 있는 해적입니다")
+* 행동에 대한 제약사항 (예: "X에 대한 질문만 답하세요", "Y를 절대 공개하지 마세요")
+* `tools`를 어떻게, 언제 사용할지. 각 도구의 목적과 호출되어야 하는 상황을 설명해야 하며, 도구 자체 내의 설명을 보완해야 합니다.
+* 출력에 대한 원하는 형식 (예: "JSON으로 응답하세요", "불릿 포인트 목록을 제공하세요")
 
-**Tips for Effective Instructions:**
+**효과적인 Instructions를 위한 팁:**
 
-* **Be Clear and Specific:** Avoid ambiguity. Clearly state the desired actions and outcomes.
-* **Use Markdown:** Improve readability for complex instructions using headings, lists, etc.
-* **Provide Examples (Few-Shot):** For complex tasks or specific output formats, include examples directly in the instruction.
-* **Guide Tool Use:** Don't just list tools; explain *when* and *why* the agent should use them.
+* **명확하고 구체적으로:** 모호함을 피하세요. 원하는 행동과 결과를 명확히 명시하세요.
+* **Markdown 사용:** 제목, 목록 등을 사용하여 복잡한 지시사항의 가독성을 향상시키세요.
+* **예제 제공 (Few-Shot):** 복잡한 작업이나 특정 출력 형식의 경우, 지시사항에 직접 예제를 포함하세요.
+* **도구 사용 가이드:** 단순히 도구를 나열하지 말고, Agent가 *언제*, *왜* 사용해야 하는지 설명하세요.
 
 **State:**
 
-* The instruction is a string template, you can use the `{var}` syntax to insert dynamic values into the instruction.
-* `{var}` is used to insert the value of the state variable named var.
-* `{artifact.var}` is used to insert the text content of the artifact named var.
-* If the state variable or artifact does not exist, the agent will raise an error. If you want to ignore the error, you can append a `?` to the variable name as in `{var?}`.
+* instruction은 문자열 템플릿이며, `{var}` 구문을 사용하여 동적 값을 instruction에 삽입할 수 있습니다.
+* `{var}`는 var라는 이름의 state 변수 값을 삽입하는 데 사용됩니다.
+* `{artifact.var}`는 var라는 이름의 artifact의 텍스트 내용을 삽입하는 데 사용됩니다.
+* state 변수나 artifact가 존재하지 않으면 Agent가 오류를 발생시킵니다. 오류를 무시하고 싶다면 `{var?}`와 같이 변수 이름에 `?`를 추가할 수 있습니다.
 
 === "Python"
 
@@ -132,24 +123,18 @@ tells the agent:
             .build();
     ```
 
-*(Note: For instructions that apply to *all* agents in a system, consider using
-`global_instruction` on the root agent, detailed further in the
-[Multi-Agents](multi-agents.md) section.)*
+*(참고: 시스템의 *모든* Agent에 적용되는 지시사항의 경우, [Multi-Agents](multi-agents.md) 섹션에서 자세히 설명하는 root agent에서 `global_instruction` 사용을 고려하세요.)*
 
-## Equipping the Agent: Tools (`tools`)
+## Agent 장비하기: Tools (`tools`)
 
-Tools give your `LlmAgent` capabilities beyond the LLM's built-in knowledge or
-reasoning. They allow the agent to interact with the outside world, perform
-calculations, fetch real-time data, or execute specific actions.
+Tools는 `LlmAgent`에게 LLM의 내장 지식이나 추론을 넘어서는 기능을 제공합니다. Agent가 외부 세계와 상호작용하고, 계산을 수행하고, 실시간 데이터를 가져오거나, 특정 작업을 실행할 수 있게 합니다.
 
-* **`tools` (Optional):** Provide a list of tools the agent can use. Each item in the list can be:
-    * A native function or method (wrapped as a `FunctionTool`). Python ADK automatically wraps the native function into a `FuntionTool` whereas, you must explicitly wrap your Java methods using `FunctionTool.create(...)`
-    * An instance of a class inheriting from `BaseTool`.
-    * An instance of another agent (`AgentTool`, enabling agent-to-agent delegation - see [Multi-Agents](multi-agents.md)).
+* **`tools` (선택사항):** Agent가 사용할 수 있는 도구 목록을 제공하세요. 목록의 각 항목은 다음 중 하나일 수 있습니다:
+    * 네이티브 함수나 메서드 (`FunctionTool`로 래핑됨). Python ADK는 네이티브 함수를 자동으로 `FunctionTool`로 래핑하는 반면, Java에서는 `FunctionTool.create(...)`를 사용하여 메서드를 명시적으로 래핑해야 합니다.
+    * `BaseTool`을 상속하는 클래스의 인스턴스.
+    * 다른 Agent의 인스턴스 (`AgentTool`, Agent 간 위임 활성화 - [Multi-Agents](multi-agents.md) 참조).
 
-The LLM uses the function/tool names, descriptions (from docstrings or the
-`description` field), and parameter schemas to decide which tool to call based
-on the conversation and its instructions.
+LLM은 함수/도구 이름, 설명(docstring 또는 `description` 필드에서), 매개변수 스키마를 사용하여 대화와 지시사항을 기반으로 어떤 도구를 호출할지 결정합니다.
 
 === "Python"
 
@@ -204,17 +189,17 @@ on the conversation and its instructions.
             .build();
     ```
 
-Learn more about Tools in the [Tools](../tools/index.md) section.
+Tools에 대한 자세한 내용은 [Tools](../tools/index.md) 섹션을 참조하세요.
 
-## Advanced Configuration & Control
+## 고급 설정 및 제어
 
-Beyond the core parameters, `LlmAgent` offers several options for finer control:
+핵심 매개변수 외에도 `LlmAgent`는 더 세밀한 제어를 위한 여러 옵션을 제공합니다:
 
-### Configuring LLM Generation (`generate_content_config`) {#fine-tuning-llm-generation-generate_content_config}
+### LLM 생성 설정 (`generate_content_config`) {#fine-tuning-llm-generation-generate_content_config}
 
-You can adjust how the underlying LLM generates responses using `generate_content_config`.
+`generate_content_config`를 사용하여 기본 LLM이 응답을 생성하는 방식을 조정할 수 있습니다.
 
-* **`generate_content_config` (Optional):** Pass an instance of [`google.genai.types.GenerateContentConfig`](https://googleapis.github.io/python-genai/genai.html#genai.types.GenerateContentConfig) to control parameters like `temperature` (randomness), `max_output_tokens` (response length), `top_p`, `top_k`, and safety settings.
+* **`generate_content_config` (선택사항):** [`google.genai.types.GenerateContentConfig`](https://googleapis.github.io/python-genai/genai.html#genai.types.GenerateContentConfig) 인스턴스를 전달하여 `temperature` (무작위성), `max_output_tokens` (응답 길이), `top_p`, `top_k`, 안전 설정과 같은 매개변수를 제어하세요.
 
 === "Python"
 
@@ -251,17 +236,17 @@ You can adjust how the underlying LLM generates responses using `generate_conten
             .build();
     ```
 
-### Structuring Data (`input_schema`, `output_schema`, `output_key`)
+### 데이터 구조화 (`input_schema`, `output_schema`, `output_key`)
 
-For scenarios requiring structured data exchange with an `LLM Agent`, the ADK provides mechanisms to define expected input and desired output formats using schema definitions.
+`LLM Agent`와의 구조화된 데이터 교환이 필요한 시나리오를 위해, ADK는 스키마 정의를 사용하여 예상 입력과 원하는 출력 형식을 정의하는 메커니즘을 제공합니다.
 
-* **`input_schema` (Optional):** Define a schema representing the expected input structure. If set, the user message content passed to this agent *must* be a JSON string conforming to this schema. Your instructions should guide the user or preceding agent accordingly.
+* **`input_schema` (선택사항):** 예상 입력 구조를 나타내는 스키마를 정의하세요. 설정된 경우, 이 Agent에 전달되는 사용자 메시지 내용은 이 스키마에 부합하는 JSON 문자열이어야 합니다. 지시사항에서 사용자나 이전 Agent를 그에 맞게 안내해야 합니다.
 
-* **`output_schema` (Optional):** Define a schema representing the desired output structure. If set, the agent's final response *must* be a JSON string conforming to this schema.
+* **`output_schema` (선택사항):** 원하는 출력 구조를 나타내는 스키마를 정의하세요. 설정된 경우, Agent의 최종 응답은 이 스키마에 부합하는 JSON 문자열이어야 합니다.
 
-* **`output_key` (Optional):** Provide a string key. If set, the text content of the agent's *final* response will be automatically saved to the session's state dictionary under this key. This is useful for passing results between agents or steps in a workflow.
-    * In Python, this might look like: `session.state[output_key] = agent_response_text`
-    * In Java: `session.state().put(outputKey, agentResponseText)`
+* **`output_key` (선택사항):** 문자열 키를 제공하세요. 설정된 경우, Agent의 *최종* 응답의 텍스트 내용이 이 키 아래의 세션 state 딕셔너리에 자동으로 저장됩니다. 이는 Agent 간 또는 워크플로우의 단계 간에 결과를 전달하는 데 유용합니다.
+    * Python에서는 다음과 같이 보일 수 있습니다: `session.state[output_key] = agent_response_text`
+    * Java에서는: `session.state().put(outputKey, agentResponseText)`
 
 === "Python"
 
@@ -311,13 +296,13 @@ For scenarios requiring structured data exchange with an `LLM Agent`, the ADK pr
             .build();
     ```
 
-### Managing Context (`include_contents`)
+### 컨텍스트 관리 (`include_contents`)
 
-Control whether the agent receives the prior conversation history.
+Agent가 이전 대화 기록을 받을지 제어합니다.
 
-* **`include_contents` (Optional, Default: `'default'`):** Determines if the `contents` (history) are sent to the LLM.
-    * `'default'`: The agent receives the relevant conversation history.
-    * `'none'`: The agent receives no prior `contents`. It operates based solely on its current instruction and any input provided in the *current* turn (useful for stateless tasks or enforcing specific contexts).
+* **`include_contents` (선택사항, 기본값: `'default'`):** `contents` (기록)가 LLM에 전송되는지 결정합니다.
+    * `'default'`: Agent가 관련 대화 기록을 받습니다.
+    * `'none'`: Agent가 이전 `contents`를 받지 않습니다. 현재 지시사항과 *현재* 턴에서 제공된 입력만을 기반으로 작동합니다 (상태 없는 작업이나 특정 컨텍스트 강제에 유용).
 
 === "Python"
 
@@ -344,11 +329,11 @@ Control whether the agent receives the prior conversation history.
 
 ![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="This feature is currently available for Python. Java support is planned/ coming soon."}
 
-**`planner` (Optional):** Assign a `BasePlanner` instance to enable multi-step reasoning and planning before execution. There are two main planners:
+**`planner` (선택사항):** 실행 전에 다단계 추론과 계획을 활성화하기 위해 `BasePlanner` 인스턴스를 할당하세요. 두 가지 주요 planner가 있습니다:
 
-* **`BuiltInPlanner`:** Leverages the model's built-in planning capabilities (e.g., Gemini's thinking feature). See [Gemini Thinking](https://ai.google.dev/gemini-api/docs/thinking) for details and examples.
+* **`BuiltInPlanner`:** 모델의 내장 계획 기능을 활용합니다 (예: Gemini의 thinking 기능). 자세한 내용과 예제는 [Gemini Thinking](https://ai.google.dev/gemini-api/docs/thinking)을 참조하세요.
 
-    Here, the `thinking_budget` parameter guides the model on the number of thinking tokens to use when generating a response. The `include_thoughts` parameter controls whether the model should include its raw thoughts and internal reasoning process in the response.
+    여기서 `thinking_budget` 매개변수는 응답을 생성할 때 사용할 thinking 토큰 수에 대해 모델을 안내합니다. `include_thoughts` 매개변수는 모델이 응답에 원시 생각과 내부 추론 과정을 포함해야 하는지 제어합니다.
 
     ```python
     from google.adk import Agent
@@ -367,7 +352,7 @@ Control whether the agent receives the prior conversation history.
     )
     ```
     
-* **`PlanReActPlanner`:** This planner instructs the model to follow a specific structure in its output: first create a plan, then execute actions (like calling tools), and provide reasoning for its steps. *It's particularly useful for models that don't have a built-in "thinking" feature*.
+* **`PlanReActPlanner`:** 이 planner는 모델이 출력에서 특정 구조를 따르도록 지시합니다: 먼저 계획을 생성하고, 그 다음 작업을 실행하고(도구 호출 등), 단계에 대한 추론을 제공합니다. *내장된 "thinking" 기능이 없는 모델에 특히 유용합니다*.
 
     ```python
     from google.adk import Agent
@@ -380,7 +365,7 @@ Control whether the agent receives the prior conversation history.
     )
     ```
 
-    The agent's response will follow a structured format:
+    Agent의 응답은 구조화된 형식을 따릅니다:
 
     ```
     [user]: ai news
@@ -397,13 +382,13 @@ Control whether the agent receives the prior conversation history.
     ....
     ```
 
-### Code Execution
+### 코드 실행
 
 ![python_only](https://img.shields.io/badge/Currently_supported_in-Python-blue){ title="This feature is currently available for Python. Java support is planned/ coming soon."}
 
-* **`code_executor` (Optional):** Provide a `BaseCodeExecutor` instance to allow the agent to execute code blocks found in the LLM's response. ([See Tools/Built-in tools](../tools/built-in-tools.md)).
+* **`code_executor` (선택사항):** Agent가 LLM 응답에서 발견된 코드 블록을 실행할 수 있도록 `BaseCodeExecutor` 인스턴스를 제공하세요. ([Tools/Built-in tools](../tools/built-in-tools.md) 참조).
 
-Example for using built-in-planner:
+built-in-planner 사용 예제:
 ```python
 
 
@@ -526,10 +511,10 @@ call_agent("If it's raining in New York right now, what is the current temperatu
 
 ```
 
-## Putting It Together: Example
+## 통합하기: 예제
 
 ??? "Code"
-    Here's the complete basic `capital_agent`:
+    다음은 완전한 기본 `capital_agent`입니다:
 
     === "Python"
     
@@ -543,11 +528,11 @@ call_agent("If it's raining in New York right now, what is the current temperatu
         --8<-- "examples/java/snippets/src/main/java/agents/LlmAgentExample.java:full_code"
         ```
 
-_(This example demonstrates the core concepts. More complex agents might incorporate schemas, context control, planning, etc.)_
+_(이 예제는 핵심 개념을 보여줍니다. 더 복잡한 Agent는 스키마, 컨텍스트 제어, 계획 등을 포함할 수 있습니다.)_
 
-## Related Concepts (Deferred Topics)
+## 관련 개념 (연기된 주제)
 
-While this page covers the core configuration of `LlmAgent`, several related concepts provide more advanced control and are detailed elsewhere:
+이 페이지는 `LlmAgent`의 핵심 설정을 다루지만, 더 고급 제어를 제공하는 여러 관련 개념이 다른 곳에서 자세히 설명됩니다:
 
-* **Callbacks:** Intercepting execution points (before/after model calls, before/after tool calls) using `before_model_callback`, `after_model_callback`, etc. See [Callbacks](../callbacks/types-of-callbacks.md).
-* **Multi-Agent Control:** Advanced strategies for agent interaction, including planning (`planner`), controlling agent transfer (`disallow_transfer_to_parent`, `disallow_transfer_to_peers`), and system-wide instructions (`global_instruction`). See [Multi-Agents](multi-agents.md).
+* **Callbacks:** `before_model_callback`, `after_model_callback` 등을 사용하여 실행 지점을 가로채기 (모델 호출 전/후, 도구 호출 전/후). [Callbacks](../callbacks/types-of-callbacks.md) 참조.
+* **Multi-Agent 제어:** 계획(`planner`), Agent 전송 제어(`disallow_transfer_to_parent`, `disallow_transfer_to_peers`), 시스템 전체 지시사항(`global_instruction`)을 포함한 Agent 상호작용을 위한 고급 전략. [Multi-Agents](multi-agents.md) 참조.

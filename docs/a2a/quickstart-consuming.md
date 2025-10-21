@@ -1,47 +1,51 @@
 # Quickstart: Consuming a remote agent via A2A
 
-This quickstart covers the most common starting point for any developer: **"There is a remote agent, how do I let my ADK agent use it via A2A?"**. This is crucial for building complex multi-agent systems where different agents need to collaborate and interact.
+## 요약
 
-## Overview
+이 문서는 A2A Protocol을 통해 원격 agent를 소비하는 방법에 대한 포괄적인 quickstart 가이드입니다. 개발자가 가장 자주 접하는 시작점인 "원격 agent가 있습니다. ADK agent가 A2A를 통해 이를 사용하도록 어떻게 하나요?"에 대한 답변을 제공합니다. 문서에서는 `adk api_server --a2a` 명령을 사용한 agent 노출 방법과 `RemoteA2aAgent`를 사용한 원격 agent 소비 방법을 설명하며, 주사위 굴리기와 소수 확인 기능이 있는 실제 샘플을 통해 복잡한 멀티 에이전트 시스템을 구축하는 방법을 보여줍니다. 또한 agent card의 중요성과 A2A Protocol의 요구사항에 대해서도 다룹니다.
 
-This sample demonstrates the **Agent-to-Agent (A2A)** architecture in the Agent Development Kit (ADK), showcasing how multiple agents can work together to handle complex tasks. The sample implements an agent that can roll dice and check if numbers are prime.
+이 quickstart는 모든 개발자가 가장 자주 접하는 시작점을 다룹니다: **"원격 agent가 있습니다. ADK agent가 A2A를 통해 이를 사용하도록 어떻게 하나요?"**. 이는 서로 다른 agent들이 협업하고 상호작용해야 하는 복잡한 멀티 에이전트 시스템을 구축하는 데 중요합니다.
+
+## 개요
+
+이 샘플은 Agent Development Kit (ADK)의 **Agent-to-Agent (A2A)** 아키텍처를 보여주며, 여러 agent들이 복잡한 작업을 처리하기 위해 함께 작동하는 방법을 보여줍니다. 이 샘플은 주사위를 굴리고 숫자가 소수인지 확인할 수 있는 agent를 구현합니다.
 
 ```text
 ┌─────────────────┐    ┌──────────────────┐    ┌────────────────────┐
 │   Root Agent    │───▶│   Roll Agent     │    │   Remote Prime     │
-│  (Local)        │    │   (Local)        │    │   Agent            │
+│  (로컬)          │    │   (로컬)          │    │   Agent            │
 │                 │    │                  │    │  (localhost:8001)  │
 │                 │───▶│                  │◀───│                    │
 └─────────────────┘    └──────────────────┘    └────────────────────┘
 ```
 
-The A2A Basic sample consists of:
+A2A Basic 샘플은 다음으로 구성됩니다:
 
-- **Root Agent** (`root_agent`): The main orchestrator that delegates tasks to specialized sub-agents
-- **Roll Agent** (`roll_agent`): A local sub-agent that handles dice rolling operations
-- **Prime Agent** (`prime_agent`): A remote A2A agent that checks if numbers are prime, this agent is running on a separate A2A server
+- **Root Agent** (`root_agent`): 전문 sub-agent들에게 작업을 위임하는 메인 오케스트레이터
+- **Roll Agent** (`roll_agent`): 주사위 굴리기 작업을 처리하는 로컬 sub-agent
+- **Prime Agent** (`prime_agent`): 숫자가 소수인지 확인하는 원격 A2A agent로, 별도의 A2A 서버에서 실행됩니다
 
-## Exposing Your Agent with the ADK Server
+## ADK 서버를 사용한 Agent 노출
 
-  The ADK comes with a built-in CLI command, `adk api_server --a2a` to expose your agent using the A2A protocol.
+ADK는 A2A 프로토콜을 사용하여 agent를 노출하는 내장 CLI 명령인 `adk api_server --a2a`를 제공합니다.
 
-  In the `a2a_basic` example, you will first need to expose the `check_prime_agent` via an A2A server, so that the local root agent can use it.
+`a2a_basic` 예제에서는 로컬 root agent가 사용할 수 있도록 먼저 `check_prime_agent`를 A2A 서버를 통해 노출해야 합니다.
 
-### 1. Getting the Sample Code { #getting-the-sample-code }
+### 1. 샘플 코드 가져오기 { #getting-the-sample-code }
 
-First, make sure you have the necessary dependencies installed:
+먼저 필요한 종속성이 설치되어 있는지 확인하세요:
 
 ```bash
 pip install google-adk[a2a]
 ```
 
-You can clone and navigate to the [**`a2a_basic`** sample](https://github.com/google/adk-python/tree/main/contributing/samples/a2a_basic) here:
+여기서 [**`a2a_basic`** 샘플](https://github.com/google/adk-python/tree/main/contributing/samples/a2a_basic)을 클론하고 탐색할 수 있습니다:
 
 ```bash
 git clone https://github.com/google/adk-python.git
 ```
 
-As you'll see, the folder structure is as follows:
+보시다시피 폴더 구조는 다음과 같습니다:
 
 ```text
 a2a_basic/
@@ -52,42 +56,42 @@ a2a_basic/
 │       └── agent.py
 ├── README.md
 ├── __init__.py
-└── agent.py # local root agent
+└── agent.py # 로컬 root agent
 ```
 
-#### Main Agent (`a2a_basic/agent.py`)
+#### 메인 Agent (`a2a_basic/agent.py`)
 
-- **`roll_die(sides: int)`**: Function tool for rolling dice
-- **`roll_agent`**: Local agent specialized in dice rolling
-- **`prime_agent`**: Remote A2A agent configuration
-- **`root_agent`**: Main orchestrator with delegation logic
+- **`roll_die(sides: int)`**: 주사위 굴리기 함수 tool
+- **`roll_agent`**: 주사위 굴리기에 특화된 로컬 agent
+- **`prime_agent`**: 원격 A2A agent 구성
+- **`root_agent`**: 위임 로직이 있는 메인 오케스트레이터
 
-#### Remote Prime Agent (`a2a_basic/remote_a2a/check_prime_agent/`)
+#### 원격 Prime Agent (`a2a_basic/remote_a2a/check_prime_agent/`)
 
-- **`agent.py`**: Implementation of the prime checking service
-- **`agent.json`**: Agent card of the A2A agent
-- **`check_prime(nums: list[int])`**: Prime number checking algorithm
+- **`agent.py`**: 소수 확인 서비스의 구현
+- **`agent.json`**: A2A agent의 agent card
+- **`check_prime(nums: list[int])`**: 소수 확인 알고리즘
 
-### 2. Start the Remote Prime Agent server { #start-the-remote-prime-agent-server }
+### 2. 원격 Prime Agent 서버 시작 { #start-the-remote-prime-agent-server }
 
-To show how your ADK agent can consume a remote agent via A2A, you'll first need to start a remote agent server, which will host the prime agent (under `check_prime_agent`).
+ADK agent가 A2A를 통해 원격 agent를 소비할 수 있는 방법을 보여주기 위해 먼저 prime agent(`check_prime_agent` 하위)를 호스팅하는 원격 agent 서버를 시작해야 합니다.
 
 ```bash
-# Start the remote a2a server that serves the check_prime_agent on port 8001
+# 포트 8001에서 check_prime_agent를 서비스하는 원격 a2a 서버 시작
 adk api_server --a2a --port 8001 contributing/samples/a2a_basic/remote_a2a
 ```
 
-??? note "Adding logging for debugging with `--log_level debug`"
-    To enable debug-level logging, you can add `--log_level debug` to your `adk api_server`, as in:
+??? note "디버깅을 위한 로깅 추가 `--log_level debug`"
+    디버그 수준 로깅을 활성화하려면 `adk api_server`에 `--log_level debug`를 추가할 수 있습니다:
     ```bash
     adk api_server --a2a --port 8001 contributing/samples/a2a_basic/remote_a2a --log_level debug
     ```
-    This will give richer logs for you to inspect when testing your agents.
+    이렇게 하면 agent를 테스트할 때 검사할 수 있는 더 풍부한 로그를 제공합니다.
 
-??? note "Why use port 8001?"
-    In this quickstart, when testing locally, your agents will be using localhost, so the `port` for the A2A server for the exposed agent (the remote, prime agent) must be different from the consuming agent's port. The default port for `adk web` where you will interact with the consuming agent is `8000`, which is why the A2A server is created using a separate port, `8001`.
+??? note "왜 포트 8001을 사용하나요?"
+    이 quickstart에서 로컬로 테스트할 때 agent들이 localhost를 사용하므로, 노출된 agent(원격 소수 agent)에 대한 A2A 서버의 `port`는 소비 agent의 포트와 달라야 합니다. 소비 agent와 상호작용할 `adk web`의 기본 포트는 `8000`이므로, A2A 서버가 별도의 포트 `8001`을 사용하여 생성됩니다.
 
-Once executed, you should see something like:
+실행하면 다음과 같은 내용이 표시됩니다:
 
 ``` shell
 INFO:     Started server process [56558]
@@ -96,13 +100,13 @@ INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
 ```
   
-### 3. Look out for the required agent card (`agent-card.json`) of the remote agent { #look-out-for-the-required-agent-card-agent-json-of-the-remote-agent }
+### 3. 원격 agent의 필수 agent card (`agent-card.json`) 확인 { #look-out-for-the-required-agent-card-agent-json-of-the-remote-agent }
 
-A2A Protocol requires that each agent must have an agent card that describes what it does.
+A2A Protocol은 각 agent가 자신이 하는 일을 설명하는 agent card를 가져야 한다고 요구합니다.
 
-If someone else has already built the remote A2A agent that you are looking to consume in your agent, then you should confirm that they have an agent card (`agent-card.json`).
+다른 사람이 이미 agent에서 소비하려는 원격 A2A agent를 구축했다면, 그들이 agent card (`agent-card.json`)를 가지고 있는지 확인해야 합니다.
 
-In the sample, the `check_prime_agent` already has an agent card provided:
+샘플에서 `check_prime_agent`는 이미 제공된 agent card를 가지고 있습니다:
 
 ```json title="a2a_basic/remote_a2a/check_prime_agent/agent-card.json"
 
@@ -110,13 +114,13 @@ In the sample, the `check_prime_agent` already has an agent card provided:
   "capabilities": {},
   "defaultInputModes": ["text/plain"],
   "defaultOutputModes": ["application/json"],
-  "description": "An agent specialized in checking whether numbers are prime. It can efficiently determine the primality of individual numbers or lists of numbers.",
+  "description": "숫자가 소수인지 확인하는 데 특화된 agent입니다. 개별 숫자나 숫자 목록의 소수성을 효율적으로 판단할 수 있습니다.",
   "name": "check_prime_agent",
   "skills": [
     {
       "id": "prime_checking",
-      "name": "Prime Number Checking",
-      "description": "Check if numbers in a list are prime using efficient mathematical algorithms",
+      "name": "소수 확인",
+      "description": "효율적인 수학적 알고리즘을 사용하여 목록의 숫자들이 소수인지 확인",
       "tags": ["mathematical", "computation", "prime", "numbers"]
     }
   ],
@@ -125,39 +129,39 @@ In the sample, the `check_prime_agent` already has an agent card provided:
 }
 ```
 
-??? note "More info on agent cards in ADK"
+??? note "ADK의 agent card에 대한 추가 정보"
 
-    In ADK, you can use a `to_a2a(root_agent)` wrapper which automatically generates an agent card for you. If you're interested in learning more about how to expose your existing agent so others can use it, then please look at the [A2A Quickstart (Exposing)](quickstart-exposing.md) tutorial. 
+    ADK에서는 agent card를 자동으로 생성해주는 `to_a2a(root_agent)` 래퍼를 사용할 수 있습니다. 기존 agent를 노출하여 다른 사람들이 사용할 수 있도록 하는 방법에 대해 더 자세히 알고 싶다면 [A2A Quickstart (노출)](quickstart-exposing.md) 튜토리얼을 살펴보세요. 
 
-### 4. Run the Main (Consuming) Agent { #run-the-main-consuming-agent }
+### 4. 메인 (소비) Agent 실행 { #run-the-main-consuming-agent }
 
   ```bash
-  # In a separate terminal, run the adk web server
+  # 별도의 터미널에서 adk web 서버 실행
   adk web contributing/samples/
   ```
 
-#### How it works
+#### 작동 방식
 
-The main agent uses the `RemoteA2aAgent()` function to consume the remote agent (`prime_agent` in our example). As you can see below, `RemoteA2aAgent()` requires the `name`, `description`, and the URL of the `agent_card`.
+메인 agent는 `RemoteA2aAgent()` 함수를 사용하여 원격 agent(예제에서는 `prime_agent`)를 소비합니다. 아래에서 볼 수 있듯이 `RemoteA2aAgent()`는 `name`, `description`, 그리고 `agent_card`의 URL이 필요합니다.
 
 ```python title="a2a_basic/agent.py"
-<...code truncated...>
+<...코드 생략...>
 
 from google.adk.agents.remote_a2a_agent import AGENT_CARD_WELL_KNOWN_PATH
 from google.adk.agents.remote_a2a_agent import RemoteA2aAgent
 
 prime_agent = RemoteA2aAgent(
     name="prime_agent",
-    description="Agent that handles checking if numbers are prime.",
+    description="숫자가 소수인지 확인을 처리하는 agent입니다.",
     agent_card=(
         f"http://localhost:8001/a2a/check_prime_agent{AGENT_CARD_WELL_KNOWN_PATH}"
     ),
 )
 
-<...code truncated>
+<...코드 생략...>
 ```
 
-Then, you can simply use the `RemoteA2aAgent` in your agent. In this case, `prime_agent` is used as one of the sub-agents in the `root_agent` below:
+그러면 agent에서 `RemoteA2aAgent`를 간단히 사용할 수 있습니다. 이 경우 `prime_agent`는 아래 `root_agent`의 sub-agent 중 하나로 사용됩니다:
 
 ```python title="a2a_basic/agent.py"
 from google.adk.agents.llm_agent import Agent
@@ -167,22 +171,22 @@ root_agent = Agent(
     model="gemini-2.0-flash",
     name="root_agent",
     instruction="""
-      <You are a helpful assistant that can roll dice and check if numbers are prime.
-      You delegate rolling dice tasks to the roll_agent and prime checking tasks to the prime_agent.
-      Follow these steps:
-      1. If the user asks to roll a die, delegate to the roll_agent.
-      2. If the user asks to check primes, delegate to the prime_agent.
-      3. If the user asks to roll a die and then check if the result is prime, call roll_agent first, then pass the result to prime_agent.
-      Always clarify the results before proceeding.>
+      <주사위를 굴리고 숫자가 소수인지 확인할 수 있는 도움이 되는 어시스턴트입니다.
+      주사위 굴리기 작업은 roll_agent에게 위임하고 소수 확인 작업은 prime_agent에게 위임합니다.
+      다음 단계를 따르세요:
+      1. 사용자가 주사위를 굴리라고 요청하면 roll_agent에게 위임하세요.
+      2. 사용자가 소수를 확인하라고 요청하면 prime_agent에게 위임하세요.
+      3. 사용자가 주사위를 굴리고 결과가 소수인지 확인하라고 요청하면 먼저 roll_agent를 호출한 다음 결과를 prime_agent에게 전달하세요.
+      항상 진행하기 전에 결과를 명확히 하세요.>
     """,
     global_instruction=(
-        "You are DicePrimeBot, ready to roll dice and check prime numbers."
+        "주사위를 굴리고 소수를 확인할 준비가 된 DicePrimeBot입니다."
     ),
     sub_agents=[roll_agent, prime_agent],
     tools=[example_tool],
     generate_content_config=types.GenerateContentConfig(
         safety_settings=[
-            types.SafetySetting(  # avoid false alarm about rolling dice.
+            types.SafetySetting(  # 주사위 굴리기에 대한 오탐지 방지
                 category=types.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
                 threshold=types.HarmBlockThreshold.OFF,
             ),
@@ -191,39 +195,39 @@ root_agent = Agent(
 )
 ```
 
-## Example Interactions
+## 예제 상호작용
 
-Once both your main and remote agents are running, you can interact with the root agent to see how it calls the remote agent via A2A:
+메인 agent와 원격 agent가 모두 실행되면 root agent와 상호작용하여 A2A를 통해 원격 agent를 호출하는 방법을 볼 수 있습니다:
 
-**Simple Dice Rolling:**
-This interaction uses a local agent, the Roll Agent:
-
-```text
-User: Roll a 6-sided die
-Bot: I rolled a 4 for you.
-```
-
-**Prime Number Checking:**
-
-This interaction uses a remote agent via A2A, the Prime Agent:
+**간단한 주사위 굴리기:**
+이 상호작용은 로컬 agent인 Roll Agent를 사용합니다:
 
 ```text
-User: Is 7 a prime number?
-Bot: Yes, 7 is a prime number.
+사용자: 6면 주사위를 굴려주세요
+봇: 4가 나왔습니다.
 ```
 
-**Combined Operations:**
+**소수 확인:**
 
-This interaction uses both the local Roll Agent and the remote Prime Agent:
+이 상호작용은 A2A를 통해 원격 agent인 Prime Agent를 사용합니다:
 
 ```text
-User: Roll a 10-sided die and check if it's prime
-Bot: I rolled an 8 for you.
-Bot: 8 is not a prime number.
+사용자: 7은 소수인가요?
+봇: 네, 7은 소수입니다.
 ```
 
-## Next Steps
+**결합된 작업:**
 
-Now that you have created an agent that's using a remote agent via an A2A server, the next step is to learn how to connect to it from another agent.
+이 상호작용은 로컬 Roll Agent와 원격 Prime Agent를 모두 사용합니다:
 
-- [**A2A Quickstart (Exposing)**](./quickstart-exposing.md): Learn how to expose your existing agent so that other agents can use it via the A2A Protocol.
+```text
+사용자: 10면 주사위를 굴리고 소수인지 확인해주세요
+봇: 8이 나왔습니다.
+봇: 8은 소수가 아닙니다.
+```
+
+## 다음 단계
+
+이제 A2A 서버를 통해 원격 agent를 사용하는 agent를 생성했으므로, 다음 단계는 다른 agent에서 이를 연결하는 방법을 배우는 것입니다.
+
+- [**A2A Quickstart (노출)**](./quickstart-exposing.md): 기존 agent를 노출하여 다른 agent들이 A2A Protocol을 통해 사용할 수 있도록 하는 방법을 배우세요.

@@ -1,31 +1,44 @@
 # Multi-Agent Systems in ADK
 
-As agentic applications grow in complexity, structuring them as a single, monolithic agent can become challenging to develop, maintain, and reason about. The Agent Development Kit (ADK) supports building sophisticated applications by composing multiple, distinct `BaseAgent` instances into a **Multi-Agent System (MAS)**.
+## 요약
 
-In ADK, a multi-agent system is an application where different agents, often forming a hierarchy, collaborate or coordinate to achieve a larger goal. Structuring your application this way offers significant advantages, including enhanced modularity, specialization, reusability, maintainability, and the ability to define structured control flows using dedicated workflow agents.
+이 문서는 ADK에서 Multi-Agent System(MAS) 구축에 대해 설명합니다. Agent 애플리케이션이 복잡해질수록 단일 모놀리식 Agent로 구조화하는 것은 개발, 유지보수, 추론이 어려워집니다. ADK는 여러 개의 고유한 `BaseAgent` 인스턴스를 **Multi-Agent System(MAS)**로 구성하여 정교한 애플리케이션을 구축할 수 있도록 지원합니다.
 
-You can compose various types of agents derived from `BaseAgent` to build these systems:
+주요 구성 요소:
+- **Agent 계층구조**: 부모-자식 관계를 통한 Agent 구조화
+- **Workflow Agents**: SequentialAgent, ParallelAgent, LoopAgent를 통한 실행 흐름 관리
+- **상호작용 메커니즘**: 공유 세션 상태, LLM 기반 위임, 명시적 호출
 
-* **LLM Agents:** Agents powered by large language models. (See [LLM Agents](llm-agents.md))
-* **Workflow Agents:** Specialized agents (`SequentialAgent`, `ParallelAgent`, `LoopAgent`) designed to manage the execution flow of their sub-agents. (See [Workflow Agents](workflow-agents/index.md))
-* **Custom agents:** Your own agents inheriting from `BaseAgent` with specialized, non-LLM logic. (See [Custom Agents](custom-agents.md))
+일반적인 패턴: Coordinator/Dispatcher, Sequential Pipeline, Parallel Fan-Out/Gather, 계층적 작업 분해, Review/Critique, 반복적 정제, Human-in-the-Loop 등
 
-The following sections detail the core ADK primitives—such as agent hierarchy, workflow agents, and interaction mechanisms—that enable you to construct and manage these multi-agent systems effectively.
+---
 
-## 1. ADK Primitives for Agent Composition { #adk-primitives-for-agent-composition }
+Agent 애플리케이션이 복잡해질수록 단일 모놀리식 Agent로 구조화하는 것은 개발, 유지보수, 추론이 어려워집니다. Agent Development Kit (ADK)는 여러 개의 고유한 `BaseAgent` 인스턴스를 **Multi-Agent System (MAS)**로 구성하여 정교한 애플리케이션을 구축할 수 있도록 지원합니다.
 
-ADK provides core building blocks—primitives—that enable you to structure and manage interactions within your multi-agent system.
+ADK에서 Multi-Agent System은 서로 다른 Agent들이 종종 계층구조를 형성하며 협력하거나 조정하여 더 큰 목표를 달성하는 애플리케이션입니다. 애플리케이션을 이렇게 구조화하면 향상된 모듈성, 전문화, 재사용성, 유지보수성, 그리고 전용 Workflow Agent를 사용한 구조화된 제어 흐름 정의 기능을 포함한 상당한 이점을 제공합니다.
+
+이러한 시스템을 구축하기 위해 `BaseAgent`에서 파생된 다양한 유형의 Agent들을 구성할 수 있습니다:
+
+* **LLM Agents:** Large Language Model로 구동되는 Agent들. ([LLM Agents](llm-agents.md) 참조)
+* **Workflow Agents:** 하위 Agent들의 실행 흐름을 관리하도록 설계된 특수화된 Agent들(`SequentialAgent`, `ParallelAgent`, `LoopAgent`). ([Workflow Agents](workflow-agents/index.md) 참조)
+* **Custom agents:** 특수화된 비-LLM 로직을 가진 `BaseAgent`를 상속하는 사용자 정의 Agent들. ([Custom Agents](custom-agents.md) 참조)
+
+다음 섹션들은 이러한 Multi-Agent System을 효과적으로 구성하고 관리할 수 있게 하는 Agent 계층구조, Workflow Agent, 상호작용 메커니즘과 같은 핵심 ADK 원시 요소들을 자세히 설명합니다.
+
+## 1. Agent 구성을 위한 ADK 원시 요소 { #adk-primitives-for-agent-composition }
+
+ADK는 Multi-Agent System 내에서 상호작용을 구조화하고 관리할 수 있게 하는 핵심 빌딩 블록인 원시 요소들을 제공합니다.
 
 !!! Note
-    The specific parameters or method names for the primitives may vary slightly by SDK language (e.g., `sub_agents` in Python, `subAgents` in Java). Refer to the language-specific API documentation for details.
+    원시 요소들의 특정 매개변수나 메서드 이름은 SDK 언어에 따라 약간 다를 수 있습니다(예: Python의 `sub_agents`, Java의 `subAgents`). 자세한 내용은 언어별 API 문서를 참조하세요.
 
-### 1.1. Agent Hierarchy (Parent agent, Sub Agents) { #agent-hierarchy-parent-agent-sub-agents }
+### 1.1. Agent 계층구조 (부모 Agent, 하위 Agent) { #agent-hierarchy-parent-agent-sub-agents }
 
-The foundation for structuring multi-agent systems is the parent-child relationship defined in `BaseAgent`.
+Multi-Agent System을 구조화하는 기반은 `BaseAgent`에 정의된 부모-자식 관계입니다.
 
-* **Establishing Hierarchy:** You create a tree structure by passing a list of agent instances to the `sub_agents` argument when initializing a parent agent. ADK automatically sets the `parent_agent` attribute on each child agent during initialization.
-* **Single Parent Rule:** An agent instance can only be added as a sub-agent once. Attempting to assign a second parent will result in a `ValueError`.
-* **Importance:** This hierarchy defines the scope for [Workflow Agents](#12-workflow-agents-as-orchestrators) and influences the potential targets for LLM-Driven Delegation. You can navigate the hierarchy using `agent.parent_agent` or find descendants using `agent.find_agent(name)`.
+* **계층구조 설정:** 부모 Agent를 초기화할 때 Agent 인스턴스 목록을 `sub_agents` 인수에 전달하여 트리 구조를 생성합니다. ADK는 초기화 중에 각 자식 Agent의 `parent_agent` 속성을 자동으로 설정합니다.
+* **단일 부모 규칙:** Agent 인스턴스는 한 번만 하위 Agent로 추가될 수 있습니다. 두 번째 부모를 할당하려고 하면 `ValueError`가 발생합니다.
+* **중요성:** 이 계층구조는 [Workflow Agents](#12-workflow-agents-as-orchestrators)의 범위를 정의하고 LLM 기반 위임의 잠재적 대상에 영향을 미칩니다. `agent.parent_agent`를 사용하여 계층구조를 탐색하거나 `agent.find_agent(name)`을 사용하여 하위 항목을 찾을 수 있습니다.
 
 === "Python"
 
@@ -77,12 +90,12 @@ The foundation for structuring multi-agent systems is the parent-child relations
     // assert taskDoer.parentAgent().equals(coordinator);
     ```
 
-### 1.2. Workflow Agents as Orchestrators { #workflow-agents-as-orchestrators }
+### 1.2. 오케스트레이터로서의 Workflow Agents { #workflow-agents-as-orchestrators }
 
-ADK includes specialized agents derived from `BaseAgent` that don't perform tasks themselves but orchestrate the execution flow of their `sub_agents`.
+ADK는 작업을 직접 수행하지 않고 `sub_agents`의 실행 흐름을 오케스트레이션하는 `BaseAgent`에서 파생된 특수화된 Agent들을 포함합니다.
 
-* **[`SequentialAgent`](workflow-agents/sequential-agents.md):** Executes its `sub_agents` one after another in the order they are listed.
-    * **Context:** Passes the *same* [`InvocationContext`](../runtime/index.md) sequentially, allowing agents to easily pass results via shared state.
+* **[`SequentialAgent`](workflow-agents/sequential-agents.md):** 나열된 순서대로 `sub_agents`를 하나씩 실행합니다.
+    * **컨텍스트:** 동일한 [`InvocationContext`](../runtime/index.md)를 순차적으로 전달하여 Agent들이 공유 상태를 통해 결과를 쉽게 전달할 수 있게 합니다.
 
 === "Python"
 
@@ -111,9 +124,9 @@ ADK includes specialized agents derived from `BaseAgent` that don't perform task
     // When pipeline runs, Step2 can access the state.get("data") set by Step1.
     ```
 
-* **[`ParallelAgent`](workflow-agents/parallel-agents.md):** Executes its `sub_agents` in parallel. Events from sub-agents may be interleaved.
-    * **Context:** Modifies the `InvocationContext.branch` for each child agent (e.g., `ParentBranch.ChildName`), providing a distinct contextual path which can be useful for isolating history in some memory implementations.
-    * **State:** Despite different branches, all parallel children access the *same shared* `session.state`, enabling them to read initial state and write results (use distinct keys to avoid race conditions).
+* **[`ParallelAgent`](workflow-agents/parallel-agents.md):** `sub_agents`를 병렬로 실행합니다. 하위 Agent들의 이벤트가 교차될 수 있습니다.
+    * **컨텍스트:** 각 자식 Agent에 대해 `InvocationContext.branch`를 수정합니다(예: `ParentBranch.ChildName`). 이는 일부 메모리 구현에서 기록을 격리하는 데 유용할 수 있는 고유한 컨텍스트 경로를 제공합니다.
+    * **상태:** 다른 브랜치에도 불구하고 모든 병렬 자식들은 동일한 공유 `session.state`에 액세스하여 초기 상태를 읽고 결과를 쓸 수 있습니다(경쟁 조건을 피하기 위해 고유한 키 사용).
 
 === "Python"
 
@@ -155,9 +168,9 @@ ADK includes specialized agents derived from `BaseAgent` that don't perform task
     // A subsequent agent could read state['weather'] and state['news'].
     ```
 
-  * **[`LoopAgent`](workflow-agents/loop-agents.md):** Executes its `sub_agents` sequentially in a loop.
-      * **Termination:** The loop stops if the optional `max_iterations` is reached, or if any sub-agent returns an [`Event`](../events/index.md) with `escalate=True` in it's Event Actions.
-      * **Context & State:** Passes the *same* `InvocationContext` in each iteration, allowing state changes (e.g., counters, flags) to persist across loops.
+  * **[`LoopAgent`](workflow-agents/loop-agents.md):** 루프에서 `sub_agents`를 순차적으로 실행합니다.
+      * **종료:** 선택적 `max_iterations`에 도달하거나, 하위 Agent가 Event Actions에서 `escalate=True`를 가진 [`Event`](../events/index.md)를 반환하면 루프가 중지됩니다.
+      * **컨텍스트 및 상태:** 각 반복에서 동일한 `InvocationContext`를 전달하여 상태 변경(예: 카운터, 플래그)이 루프 간에 지속되도록 합니다.
 
 === "Python"
 
@@ -223,18 +236,18 @@ ADK includes specialized agents derived from `BaseAgent` that don't perform task
     // until Checker escalates (state.get("status") == "completed") or 10 iterations pass.
     ```
 
-### 1.3. Interaction & Communication Mechanisms { #interaction-communication-mechanisms }
+### 1.3. 상호작용 및 통신 메커니즘 { #interaction-communication-mechanisms }
 
-Agents within a system often need to exchange data or trigger actions in one another. ADK facilitates this through:
+시스템 내의 Agent들은 종종 데이터를 교환하거나 서로의 작업을 트리거해야 합니다. ADK는 다음을 통해 이를 촉진합니다:
 
-#### a) Shared Session State (`session.state`)
+#### a) 공유 세션 상태 (`session.state`)
 
-The most fundamental way for agents operating within the same invocation (and thus sharing the same [`Session`](../sessions/session.md) object via the `InvocationContext`) to communicate passively.
+동일한 호출 내에서 작동하는 Agent들(따라서 `InvocationContext`를 통해 동일한 [`Session`](../sessions/session.md) 객체를 공유)이 수동적으로 통신하는 가장 기본적인 방법입니다.
 
-* **Mechanism:** One agent (or its tool/callback) writes a value (`context.state['data_key'] = processed_data`), and a subsequent agent reads it (`data = context.state.get('data_key')`). State changes are tracked via [`CallbackContext`](../callbacks/index.md).
-* **Convenience:** The `output_key` property on [`LlmAgent`](llm-agents.md) automatically saves the agent's final response text (or structured output) to the specified state key.
-* **Nature:** Asynchronous, passive communication. Ideal for pipelines orchestrated by `SequentialAgent` or passing data across `LoopAgent` iterations.
-* **See Also:** [State Management](../sessions/state.md)
+* **메커니즘:** 하나의 Agent(또는 그 도구/콜백)가 값을 쓰고(`context.state['data_key'] = processed_data`), 후속 Agent가 이를 읽습니다(`data = context.state.get('data_key')`). 상태 변경은 [`CallbackContext`](../callbacks/index.md)를 통해 추적됩니다.
+* **편의성:** [`LlmAgent`](llm-agents.md)의 `output_key` 속성은 Agent의 최종 응답 텍스트(또는 구조화된 출력)를 지정된 상태 키에 자동으로 저장합니다.
+* **성격:** 비동기적, 수동적 통신. `SequentialAgent`에 의해 오케스트레이션된 파이프라인이나 `LoopAgent` 반복 간에 데이터를 전달하는 데 이상적입니다.
+* **참조:** [상태 관리](../sessions/state.md)
 
 !!! note "Invocation Context and `temp:` State"
     When a parent agent invokes a sub-agent, it passes the same `InvocationContext`. This means they share the same temporary (`temp:`) state, which is ideal for passing data that is only relevant for the current turn.
@@ -277,14 +290,14 @@ The most fundamental way for agents operating within the same invocation (and th
     // AgentB runs, its instruction processor reads state.get("capital_city") to get "Paris".
     ```
 
-#### b) LLM-Driven Delegation (Agent Transfer)
+#### b) LLM 기반 위임 (Agent 전송)
 
-Leverages an [`LlmAgent`](llm-agents.md)'s understanding to dynamically route tasks to other suitable agents within the hierarchy.
+[`LlmAgent`](llm-agents.md)의 이해를 활용하여 계층구조 내의 다른 적절한 Agent들에게 작업을 동적으로 라우팅합니다.
 
-* **Mechanism:** The agent's LLM generates a specific function call: `transfer_to_agent(agent_name='target_agent_name')`.
-* **Handling:** The `AutoFlow`, used by default when sub-agents are present or transfer isn't disallowed, intercepts this call. It identifies the target agent using `root_agent.find_agent()` and updates the `InvocationContext` to switch execution focus.
-* **Requires:** The calling `LlmAgent` needs clear `instructions` on when to transfer, and potential target agents need distinct `description`s for the LLM to make informed decisions. Transfer scope (parent, sub-agent, siblings) can be configured on the `LlmAgent`.
-* **Nature:** Dynamic, flexible routing based on LLM interpretation.
+* **메커니즘:** Agent의 LLM이 특정 함수 호출을 생성합니다: `transfer_to_agent(agent_name='target_agent_name')`.
+* **처리:** 하위 Agent가 존재하거나 전송이 금지되지 않을 때 기본적으로 사용되는 `AutoFlow`가 이 호출을 가로챕니다. `root_agent.find_agent()`를 사용하여 대상 Agent를 식별하고 실행 포커스를 전환하기 위해 `InvocationContext`를 업데이트합니다.
+* **요구사항:** 호출하는 `LlmAgent`는 언제 전송할지에 대한 명확한 `instructions`가 필요하고, 잠재적 대상 Agent들은 LLM이 정보에 입각한 결정을 내릴 수 있도록 고유한 `description`이 필요합니다. 전송 범위(부모, 하위 Agent, 형제)는 `LlmAgent`에서 구성할 수 있습니다.
+* **성격:** LLM 해석을 기반으로 한 동적이고 유연한 라우팅.
 
 === "Python"
 
@@ -340,14 +353,14 @@ Leverages an [`LlmAgent`](llm-agents.md)'s understanding to dynamically route ta
     // ADK framework then routes execution to bookingAgent.
     ```
 
-#### c) Explicit Invocation (`AgentTool`)
+#### c) 명시적 호출 (`AgentTool`)
 
-Allows an [`LlmAgent`](llm-agents.md) to treat another `BaseAgent` instance as a callable function or [Tool](../tools/index.md).
+[`LlmAgent`](llm-agents.md)가 다른 `BaseAgent` 인스턴스를 호출 가능한 함수나 [Tool](../tools/index.md)로 취급할 수 있게 합니다.
 
-* **Mechanism:** Wrap the target agent instance in `AgentTool` and include it in the parent `LlmAgent`'s `tools` list. `AgentTool` generates a corresponding function declaration for the LLM.
-* **Handling:** When the parent LLM generates a function call targeting the `AgentTool`, the framework executes `AgentTool.run_async`. This method runs the target agent, captures its final response, forwards any state/artifact changes back to the parent's context, and returns the response as the tool's result.
-* **Nature:** Synchronous (within the parent's flow), explicit, controlled invocation like any other tool.
-* **(Note:** `AgentTool` needs to be imported and used explicitly).
+* **메커니즘:** 대상 Agent 인스턴스를 `AgentTool`로 래핑하고 부모 `LlmAgent`의 `tools` 목록에 포함합니다. `AgentTool`은 LLM을 위한 해당 함수 선언을 생성합니다.
+* **처리:** 부모 LLM이 `AgentTool`을 대상으로 하는 함수 호출을 생성하면 프레임워크가 `AgentTool.run_async`를 실행합니다. 이 메서드는 대상 Agent를 실행하고, 최종 응답을 캡처하고, 모든 상태/아티팩트 변경을 부모의 컨텍스트로 다시 전달하고, 응답을 도구의 결과로 반환합니다.
+* **성격:** 부모의 흐름 내에서 동기적이고 명시적이며 제어된 호출(다른 도구와 마찬가지).
+* **(참고:** `AgentTool`은 명시적으로 가져와서 사용해야 합니다).
 
 === "Python"
 
@@ -445,19 +458,19 @@ Allows an [`LlmAgent`](llm-agents.md) to treat another `BaseAgent` instance as a
     // The resulting image Part is returned to the Artist agent as the tool result.
     ```
 
-These primitives provide the flexibility to design multi-agent interactions ranging from tightly coupled sequential workflows to dynamic, LLM-driven delegation networks.
+이러한 원시 요소들은 밀접하게 결합된 순차 워크플로우부터 동적이고 LLM 기반 위임 네트워크까지 다양한 Multi-Agent 상호작용을 설계할 수 있는 유연성을 제공합니다.
 
-## 2. Common Multi-Agent Patterns using ADK Primitives { #common-multi-agent-patterns-using-adk-primitives }
+## 2. ADK 원시 요소를 사용한 일반적인 Multi-Agent 패턴 { #common-multi-agent-patterns-using-adk-primitives }
 
-By combining ADK's composition primitives, you can implement various established patterns for multi-agent collaboration.
+ADK의 구성 원시 요소들을 결합하여 Multi-Agent 협력을 위한 다양한 확립된 패턴을 구현할 수 있습니다.
 
-### Coordinator/Dispatcher Pattern
+### Coordinator/Dispatcher 패턴
 
-* **Structure:** A central [`LlmAgent`](llm-agents.md) (Coordinator) manages several specialized `sub_agents`.
-* **Goal:** Route incoming requests to the appropriate specialist agent.
-* **ADK Primitives Used:**
-    * **Hierarchy:** Coordinator has specialists listed in `sub_agents`.
-    * **Interaction:** Primarily uses **LLM-Driven Delegation** (requires clear `description`s on sub-agents and appropriate `instruction` on Coordinator) or **Explicit Invocation (`AgentTool`)** (Coordinator includes `AgentTool`-wrapped specialists in its `tools`).
+* **구조:** 중앙 [`LlmAgent`](llm-agents.md)(Coordinator)가 여러 특수화된 `sub_agents`를 관리합니다.
+* **목표:** 들어오는 요청을 적절한 전문 Agent에게 라우팅합니다.
+* **사용된 ADK 원시 요소:**
+    * **계층구조:** Coordinator가 `sub_agents`에 전문가들을 나열합니다.
+    * **상호작용:** 주로 **LLM 기반 위임**을 사용합니다(하위 Agent들에 대한 명확한 `description`과 Coordinator에 대한 적절한 `instruction` 필요) 또는 **명시적 호출(`AgentTool`)**을 사용합니다(Coordinator가 `tools`에 `AgentTool`로 래핑된 전문가들을 포함).
 
 === "Python"
 
@@ -512,13 +525,13 @@ By combining ADK's composition primitives, you can implement various established
     // transferToAgent(agentName='Support')
     ```
 
-### Sequential Pipeline Pattern
+### Sequential Pipeline 패턴
 
-* **Structure:** A [`SequentialAgent`](workflow-agents/sequential-agents.md) contains `sub_agents` executed in a fixed order.
-* **Goal:** Implement a multi-step process where the output of one step feeds into the next.
-* **ADK Primitives Used:**
-    * **Workflow:** `SequentialAgent` defines the order.
-    * **Communication:** Primarily uses **Shared Session State**. Earlier agents write results (often via `output_key`), later agents read those results from `context.state`.
+* **구조:** 고정된 순서로 실행되는 `sub_agents`를 포함하는 [`SequentialAgent`](workflow-agents/sequential-agents.md)입니다.
+* **목표:** 한 단계의 출력이 다음 단계로 공급되는 다단계 프로세스를 구현합니다.
+* **사용된 ADK 원시 요소:**
+    * **워크플로우:** `SequentialAgent`가 순서를 정의합니다.
+    * **통신:** 주로 **공유 세션 상태**를 사용합니다. 이전 Agent들이 결과를 쓰고(종종 `output_key`를 통해), 후속 Agent들이 `context.state`에서 해당 결과를 읽습니다.
 
 === "Python"
 
@@ -572,13 +585,13 @@ By combining ADK's composition primitives, you can implement various established
     // reporter runs -> reads state['result']
     ```
 
-### Parallel Fan-Out/Gather Pattern
+### Parallel Fan-Out/Gather 패턴
 
-* **Structure:** A [`ParallelAgent`](workflow-agents/parallel-agents.md) runs multiple `sub_agents` concurrently, often followed by a later agent (in a `SequentialAgent`) that aggregates results.
-* **Goal:** Execute independent tasks simultaneously to reduce latency, then combine their outputs.
-* **ADK Primitives Used:**
-    * **Workflow:** `ParallelAgent` for concurrent execution (Fan-Out). Often nested within a `SequentialAgent` to handle the subsequent aggregation step (Gather).
-    * **Communication:** Sub-agents write results to distinct keys in **Shared Session State**. The subsequent "Gather" agent reads multiple state keys.
+* **구조:** 여러 `sub_agents`를 동시에 실행하는 [`ParallelAgent`](workflow-agents/parallel-agents.md)로, 종종 결과를 집계하는 후속 Agent(SequentialAgent 내)가 뒤따릅니다.
+* **목표:** 지연 시간을 줄이기 위해 독립적인 작업을 동시에 실행한 다음 출력을 결합합니다.
+* **사용된 ADK 원시 요소:**
+    * **워크플로우:** 동시 실행을 위한 `ParallelAgent`(Fan-Out). 종종 후속 집계 단계(Gather)를 처리하기 위해 `SequentialAgent` 내에 중첩됩니다.
+    * **통신:** 하위 Agent들이 **공유 세션 상태**의 고유한 키에 결과를 씁니다. 후속 "Gather" Agent가 여러 상태 키를 읽습니다.
 
 === "Python"
 
@@ -646,13 +659,13 @@ By combining ADK's composition primitives, you can implement various established
     ```
 
 
-### Hierarchical Task Decomposition
+### 계층적 작업 분해
 
-* **Structure:** A multi-level tree of agents where higher-level agents break down complex goals and delegate sub-tasks to lower-level agents.
-* **Goal:** Solve complex problems by recursively breaking them down into simpler, executable steps.
-* **ADK Primitives Used:**
-    * **Hierarchy:** Multi-level `parent_agent`/`sub_agents` structure.
-    * **Interaction:** Primarily **LLM-Driven Delegation** or **Explicit Invocation (`AgentTool`)** used by parent agents to assign tasks to subagents. Results are returned up the hierarchy (via tool responses or state).
+* **구조:** 상위 레벨 Agent들이 복잡한 목표를 분해하고 하위 작업을 하위 레벨 Agent들에게 위임하는 다단계 Agent 트리입니다.
+* **목표:** 복잡한 문제를 더 간단하고 실행 가능한 단계로 재귀적으로 분해하여 해결합니다.
+* **사용된 ADK 원시 요소:**
+    * **계층구조:** 다단계 `parent_agent`/`sub_agents` 구조.
+    * **상호작용:** 주로 부모 Agent들이 하위 Agent들에게 작업을 할당하기 위해 사용하는 **LLM 기반 위임** 또는 **명시적 호출(`AgentTool`)**. 결과는 계층구조를 따라 위로 반환됩니다(도구 응답 또는 상태를 통해).
 
 === "Python"
 
@@ -728,13 +741,13 @@ By combining ADK's composition primitives, you can implement various established
     // Results flow back up.
     ```
 
-### Review/Critique Pattern (Generator-Critic)
+### Review/Critique 패턴 (Generator-Critic)
 
-* **Structure:** Typically involves two agents within a [`SequentialAgent`](workflow-agents/sequential-agents.md): a Generator and a Critic/Reviewer.
-* **Goal:** Improve the quality or validity of generated output by having a dedicated agent review it.
-* **ADK Primitives Used:**
-    * **Workflow:** `SequentialAgent` ensures generation happens before review.
-    * **Communication:** **Shared Session State** (Generator uses `output_key` to save output; Reviewer reads that state key). The Reviewer might save its feedback to another state key for subsequent steps.
+* **구조:** 일반적으로 [`SequentialAgent`](workflow-agents/sequential-agents.md) 내의 두 Agent를 포함합니다: Generator와 Critic/Reviewer.
+* **목표:** 전용 Agent가 검토하도록 하여 생성된 출력의 품질이나 유효성을 향상시킵니다.
+* **사용된 ADK 원시 요소:**
+    * **워크플로우:** `SequentialAgent`가 검토 전에 생성이 일어나도록 보장합니다.
+    * **통신:** **공유 세션 상태** (Generator가 `output_key`를 사용하여 출력을 저장; Reviewer가 해당 상태 키를 읽음). Reviewer가 후속 단계를 위해 피드백을 다른 상태 키에 저장할 수 있습니다.
 
 === "Python"
 
@@ -794,14 +807,14 @@ By combining ADK's composition primitives, you can implement various established
     // reviewer runs -> reads state['draft_text'], saves status to state['review_status']
     ```
 
-### Iterative Refinement Pattern
+### 반복적 정제 패턴
 
-* **Structure:** Uses a [`LoopAgent`](workflow-agents/loop-agents.md) containing one or more agents that work on a task over multiple iterations.
-* **Goal:** Progressively improve a result (e.g., code, text, plan) stored in the session state until a quality threshold is met or a maximum number of iterations is reached.
-* **ADK Primitives Used:**
-    * **Workflow:** `LoopAgent` manages the repetition.
-    * **Communication:** **Shared Session State** is essential for agents to read the previous iteration's output and save the refined version.
-    * **Termination:** The loop typically ends based on `max_iterations` or a dedicated checking agent setting `escalate=True` in the `Event Actions` when the result is satisfactory.
+* **구조:** 여러 반복에 걸쳐 작업을 수행하는 하나 이상의 Agent를 포함하는 [`LoopAgent`](workflow-agents/loop-agents.md)를 사용합니다.
+* **목표:** 품질 임계값이 충족되거나 최대 반복 횟수에 도달할 때까지 세션 상태에 저장된 결과(예: 코드, 텍스트, 계획)를 점진적으로 개선합니다.
+* **사용된 ADK 원시 요소:**
+    * **워크플로우:** `LoopAgent`가 반복을 관리합니다.
+    * **통신:** Agent들이 이전 반복의 출력을 읽고 정제된 버전을 저장하기 위해 **공유 세션 상태**가 필수적입니다.
+    * **종료:** 루프는 일반적으로 `max_iterations`를 기반으로 하거나 결과가 만족스러울 때 전용 검사 Agent가 `Event Actions`에서 `escalate=True`를 설정하여 종료됩니다.
 
 === "Python"
 
@@ -899,15 +912,15 @@ By combining ADK's composition primitives, you can implement various established
     // iterations.
     ```
 
-### Human-in-the-Loop Pattern
+### Human-in-the-Loop 패턴
 
-* **Structure:** Integrates human intervention points within an agent workflow.
-* **Goal:** Allow for human oversight, approval, correction, or tasks that AI cannot perform.
-* **ADK Primitives Used (Conceptual):**
-    * **Interaction:** Can be implemented using a custom **Tool** that pauses execution and sends a request to an external system (e.g., a UI, ticketing system) waiting for human input. The tool then returns the human's response to the agent.
-    * **Workflow:** Could use **LLM-Driven Delegation** (`transfer_to_agent`) targeting a conceptual "Human Agent" that triggers the external workflow, or use the custom tool within an `LlmAgent`.
-    * **State/Callbacks:** State can hold task details for the human; callbacks can manage the interaction flow.
-    * **Note:** ADK doesn't have a built-in "Human Agent" type, so this requires custom integration.
+* **구조:** Agent 워크플로우 내에 인간 개입 지점을 통합합니다.
+* **목표:** 인간의 감독, 승인, 수정 또는 AI가 수행할 수 없는 작업을 허용합니다.
+* **사용된 ADK 원시 요소 (개념적):**
+    * **상호작용:** 실행을 일시 중지하고 인간 입력을 기다리는 외부 시스템(예: UI, 티켓팅 시스템)에 요청을 보내는 사용자 정의 **Tool**을 사용하여 구현할 수 있습니다. 그런 다음 도구가 인간의 응답을 Agent에게 반환합니다.
+    * **워크플로우:** 외부 워크플로우를 트리거하는 개념적 "Human Agent"를 대상으로 하는 **LLM 기반 위임**(`transfer_to_agent`)을 사용하거나, `LlmAgent` 내에서 사용자 정의 도구를 사용할 수 있습니다.
+    * **상태/콜백:** 상태는 인간을 위한 작업 세부사항을 보유할 수 있고, 콜백은 상호작용 흐름을 관리할 수 있습니다.
+    * **참고:** ADK에는 내장된 "Human Agent" 유형이 없으므로 사용자 정의 통합이 필요합니다.
 
 === "Python"
 
@@ -996,4 +1009,4 @@ By combining ADK's composition primitives, you can implement various established
         .build();
     ```
 
-These patterns provide starting points for structuring your multi-agent systems. You can mix and match them as needed to create the most effective architecture for your specific application.
+이러한 패턴들은 Multi-Agent System을 구조화하기 위한 시작점을 제공합니다. 특정 애플리케이션에 가장 효과적인 아키텍처를 만들기 위해 필요에 따라 이들을 조합하고 매칭할 수 있습니다.

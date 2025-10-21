@@ -1,49 +1,54 @@
 # Custom Audio Streaming app (SSE) {#custom-streaming}
 
-This article overviews the server and client code for a custom asynchronous web app built with ADK Streaming and [FastAPI](https://fastapi.tiangolo.com/), enabling real-time, bidirectional audio and text communication with Server-Sent Events (SSE). The key features are:
+## 📋 요약
 
-**Server-Side (Python/FastAPI)**:
-- FastAPI + ADK integration
-- Server-Sent Events for real-time streaming
-- Session management with isolated user contexts
-- Support for both text and audio communication modes
-- Google Search tool integration for grounded responses
+이 문서는 ADK Streaming과 FastAPI를 사용하여 구축된 커스텀 비동기 웹 앱의 서버 및 클라이언트 코드에 대한 개요를 제공합니다. Server-Sent Events (SSE)를 통한 실시간 양방향 오디오 및 텍스트 통신을 가능하게 합니다.
 
-**Client-Side (JavaScript/Web Audio API)**:
-- Real-time bidirectional communication via SSE and HTTP POST
-- Professional audio processing using AudioWorklet processors
-- Seamless mode switching between text and audio
-- Automatic reconnection and error handling
-- Base64 encoding for audio data transmission
+### 주요 기능:
 
-There is also a [WebSocket](custom-streaming-ws.md) version of the sample is available.
+**서버 측 (Python/FastAPI)**:
+- FastAPI + ADK 통합
+- 실시간 스트리밍을 위한 Server-Sent Events
+- 격리된 사용자 컨텍스트를 가진 세션 관리
+- 텍스트 및 오디오 통신 모드 지원
+- 근거 있는 응답을 위한 Google Search 도구 통합
 
-## 1. Install ADK {#1.-setup-installation}
+**클라이언트 측 (JavaScript/Web Audio API)**:
+- SSE 및 HTTP POST를 통한 실시간 양방향 통신
+- AudioWorklet 프로세서를 사용한 전문적인 오디오 처리
+- 텍스트와 오디오 간의 원활한 모드 전환
+- 자동 재연결 및 오류 처리
+- 오디오 데이터 전송을 위한 Base64 인코딩
 
-Create & Activate Virtual Environment (Recommended):
+이 샘플의 [WebSocket](custom-streaming-ws.md) 버전도 사용할 수 있습니다.
+
+
+## 1. ADK 설치 {#1.-setup-installation}
+
+가상환경 생성 및 활성화 (권장):
 
 ```bash
-# Create
+# 생성
 python -m venv .venv
-# Activate (each new terminal)
+# 활성화 (새로운 terminal마다)
 # macOS/Linux: source .venv/bin/activate
 # Windows CMD: .venv\Scripts\activate.bat
 # Windows PowerShell: .venv\Scripts\Activate.ps1
 ```
 
-Install ADK:
+ADK 설치:
 
 ```bash
 pip install --upgrade google-adk==1.10.0
 ```
 
-Set `SSL_CERT_FILE` variable with the following command.
+다음 명령어로 `SSL_CERT_FILE` 변수를 설정하세요.
 
 ```shell
 export SSL_CERT_FILE=$(python -m certifi)
 ```
 
-Download the sample code:
+샘플 코드 다운로드:
 
 ```bash
 git clone --no-checkout https://github.com/google/adk-docs.git
@@ -54,49 +59,43 @@ git checkout main
 cd examples/python/snippets/streaming/adk-streaming/app
 ```
 
-This sample code has the following files and folders:
+이 샘플 코드는 다음 파일과 폴더를 가지고 있습니다:
 
 ```console
 adk-streaming/
-└── app/ # the web app folder
+└── app/ # 웹 앱 폴더
     ├── .env # Gemini API key / Google Cloud Project ID
-    ├── main.py # FastAPI web app
-    ├── static/ # Static content folder
-    |   ├── js # JavaScript files folder (includes app.js)
-    |   └── index.html # The web client page
-    └── google_search_agent/ # Agent folder
-        ├── __init__.py # Python package
-        └── agent.py # Agent definition
+    ├── main.py # FastAPI 웹 앱
+    ├── static/ # 정적 콘텐츠 폴더
+    |   ├── js # JavaScript 파일 폴더 (app.js 포함)
+    |   └── index.html # 웹 클라이언트 페이지
+    └── google_search_agent/ # Agent 폴더
+        ├── __init__.py # Python 패키지
+        └── agent.py # Agent 정의
 ```
 
-## 2\. Set up the platform {#2.-set-up-the-platform}
+## 2. 플랫폼 설정 {#2.-set-up-the-platform}
 
-To run the sample app, choose a platform from either Google AI Studio or Google Cloud Vertex AI:
+샘플 앱을 실행하려면 Google AI Studio 또는 Google Cloud Vertex AI 중에서 플랫폼을 선택하세요:
 
 === "Gemini - Google AI Studio"
-    1. Get an API key from [Google AI Studio](https://aistudio.google.com/apikey).
-    2. Open the **`.env`** file located inside (`app/`) and copy-paste the following code.
+    1. [Google AI Studio](https://aistudio.google.com/apikey)에서 API key를 받으세요.
+    2. (`app/`) 내부에 있는 **`.env`** 파일을 열고 다음 코드를 복사하여 붙여넣으세요.
 
         ```env title=".env"
         GOOGLE_GENAI_USE_VERTEXAI=FALSE
         GOOGLE_API_KEY=PASTE_YOUR_ACTUAL_API_KEY_HERE
         ```
 
-    3. Replace `PASTE_YOUR_ACTUAL_API_KEY_HERE` with your actual `API KEY`.
+    3. `PASTE_YOUR_ACTUAL_API_KEY_HERE`를 실제 `API KEY`로 교체하세요.
 
 === "Gemini - Google Cloud Vertex AI"
-    1. You need an existing
-       [Google Cloud](https://cloud.google.com/?e=48754805&hl=en) account and a
-       project.
-        * Set up a
-          [Google Cloud project](https://cloud.google.com/vertex-ai/generative-ai/docs/start/quickstarts/quickstart-multimodal#setup-gcp)
-        * Set up the
-          [gcloud CLI](https://cloud.google.com/vertex-ai/generative-ai/docs/start/quickstarts/quickstart-multimodal#setup-local)
-        * Authenticate to Google Cloud, from the terminal by running
-          `gcloud auth login`.
-        * [Enable the Vertex AI API](https://console.cloud.google.com/flows/enableapi?apiid=aiplatform.googleapis.com).
-    2. Open the **`.env`** file located inside (`app/`). Copy-paste
-       the following code and update the project ID and location.
+    1. 기존 [Google Cloud](https://cloud.google.com/?e=48754805&hl=en) 계정과 프로젝트가 필요합니다.
+        * [Google Cloud 프로젝트](https://cloud.google.com/vertex-ai/generative-ai/docs/start/quickstarts/quickstart-multimodal#setup-gcp)를 설정하세요
+        * [gcloud CLI](https://cloud.google.com/vertex-ai/generative-ai/docs/start/quickstarts/quickstart-multimodal#setup-local)를 설정하세요
+        * terminal에서 `gcloud auth login`을 실행하여 Google Cloud에 인증하세요.
+        * [Vertex AI API를 활성화](https://console.cloud.google.com/flows/enableapi?apiid=aiplatform.googleapis.com)하세요.
+    2. (`app/`) 내부에 있는 **`.env`** 파일을 열고 다음 코드를 복사하여 붙여넣고 프로젝트 ID와 위치를 업데이트하세요.
 
         ```env title=".env"
         GOOGLE_GENAI_USE_VERTEXAI=TRUE
@@ -105,41 +104,41 @@ To run the sample app, choose a platform from either Google AI Studio or Google 
         ```
 
 
-## 3\. Interact with Your Streaming app {#3.-interact-with-your-streaming-app}
+## 3. Streaming 앱과 상호작용 {#3.-interact-with-your-streaming-app}
 
-1\. **Navigate to the Correct Directory:**
+1. **올바른 디렉토리로 이동:**
 
-   To run your agent effectively, make sure you are in the **app folder (`adk-streaming/app`)**
+   agent를 효과적으로 실행하려면 **app 폴더 (`adk-streaming/app`)**에 있는지 확인하세요
 
-2\. **Start the Fast API**: Run the following command to start CLI interface with
+2. **Fast API 시작**: 다음 명령어로 CLI 인터페이스를 시작하세요
 
 ```console
 uvicorn main:app --reload
 ```
 
-3\. **Access the app with the text mode:** Once the app starts, the terminal will display a local URL (e.g., [http://localhost:8000](http://localhost:8000)). Click this link to open the UI in your browser.
+3. **텍스트 모드로 앱 접근:** 앱이 시작되면 terminal에 로컬 URL (예: [http://localhost:8000](http://localhost:8000))이 표시됩니다. 이 링크를 클릭하여 브라우저에서 UI를 열세요.
 
-Now you should see the UI like this:
+이제 다음과 같은 UI가 보일 것입니다:
 
 ![ADK Streaming app](../assets/adk-streaming-text.png)
 
-Try asking a question `What time is it now?`. The agent will use Google Search to respond to your queries. You would notice that the UI shows the agent's response as streaming text. You can also send messages to the agent at any time, even while the agent is still responding. This demonstrates the bidirectional communication capability of ADK Streaming.
+`What time is it now?`와 같은 질문을 해보세요. agent는 Google Search를 사용하여 질문에 응답합니다. UI가 agent의 응답을 스트리밍 텍스트로 표시하는 것을 알 수 있습니다. agent가 아직 응답하고 있는 동안에도 언제든지 agent에게 메시지를 보낼 수 있습니다. 이는 ADK Streaming의 양방향 통신 기능을 보여줍니다.
 
-4\. **Access the app with the audio mode:** Now click the `Start Audio` button. The app reconnects with the server in an audio mode, and the UI will show the following dialog for the first time:
+4. **오디오 모드로 앱 접근:** 이제 `Start Audio` 버튼을 클릭하세요. 앱이 오디오 모드로 서버와 재연결되고, UI는 처음에 다음과 같은 대화상자를 보여줍니다:
 
 ![ADK Streaming app](../assets/adk-streaming-audio-dialog.png)
 
-Click `Allow while visiting the site`, then you will see the microphone icon will be shown at the top of the browser:
+`Allow while visiting the site`를 클릭하면 브라우저 상단에 마이크 아이콘이 표시됩니다:
 
 ![ADK Streaming app](../assets/adk-streaming-mic.png)
 
-Now you can talk to the agent with voice. Ask questions like `What time is it now?` with voice and you will hear the agent responding in voice too. As Streaming for ADK supports [multiple languages](https://ai.google.dev/gemini-api/docs/live#supported-languages), it can also respond to question in the supported languages.
+이제 음성으로 agent와 대화할 수 있습니다. `What time is it now?`와 같은 질문을 음성으로 하면 agent도 음성으로 응답하는 것을 들을 수 있습니다. ADK Streaming은 [여러 언어](https://ai.google.dev/gemini-api/docs/live#supported-languages)를 지원하므로 지원되는 언어로도 질문에 응답할 수 있습니다.
 
-5\. **Check console logs**
+5. **콘솔 로그 확인**
 
-If you are using the Chrome browser, use the right click and select `Inspect` to open the DevTools. On the `Console`, you can see the incoming and outgoing audio data such as `[CLIENT TO AGENT]` and `[AGENT TO CLIENT]`, representing the audio data streaming in and out between the browser and the server.
+Chrome 브라우저를 사용하는 경우 마우스 오른쪽 버튼을 클릭하고 `Inspect`를 선택하여 DevTools를 열세요. `Console`에서 `[CLIENT TO AGENT]`와 `[AGENT TO CLIENT]`와 같은 들어오고 나가는 오디오 데이터를 볼 수 있으며, 이는 브라우저와 서버 간의 오디오 데이터 스트리밍을 나타냅니다.
 
-At the same time, in the app server console, you should see something like this:
+동시에 앱 서버 콘솔에서 다음과 같은 내용을 볼 수 있습니다:
 
 ```
 Client #90766266 connected via SSE, audio mode: false
@@ -151,69 +150,69 @@ INFO:     127.0.0.1:52696 - "POST /send/90766266 HTTP/1.1" 200 OK
 [AGENT TO CLIENT]: {'turn_complete': True, 'interrupted': None}
 ```
 
-These console logs are important in case you develop your own streaming application. In many cases, the communication failure between the browser and server becomes a major cause for the streaming application bugs.
+이러한 콘솔 로그는 자체 스트리밍 애플리케이션을 개발할 때 중요합니다. 많은 경우 브라우저와 서버 간의 통신 실패가 스트리밍 애플리케이션 버그의 주요 원인이 됩니다.
 
-6\. **Troubleshooting tips**
+6. **문제 해결 팁**
 
-- **When your browser can't connect to the server via SSH proxy:** SSH proxy used in various cloud services may not work with SSE. Please try without SSH proxy, such as using a local laptop, or try the [WebSocket](custom-streaming-ws.md) version.
-- **When `gemini-2.0-flash-exp` model doesn't work:** If you see any errors on the app server console with regard to `gemini-2.0-flash-exp` model availability, try replacing it with `gemini-2.0-flash-live-001` on `app/google_search_agent/agent.py` at line 6.
+- **브라우저가 SSH 프록시를 통해 서버에 연결할 수 없는 경우:** 다양한 클라우드 서비스에서 사용되는 SSH 프록시는 SSE와 작동하지 않을 수 있습니다. SSH 프록시 없이 시도해보세요 (예: 로컬 랩톱 사용) 또는 [WebSocket](custom-streaming-ws.md) 버전을 시도해보세요.
+- **`gemini-2.0-flash-exp` 모델이 작동하지 않는 경우:** `gemini-2.0-flash-exp` 모델 가용성과 관련하여 앱 서버 콘솔에서 오류가 발생하면 `app/google_search_agent/agent.py`의 6번째 줄에서 `gemini-2.0-flash-live-001`로 교체해보세요.
 
-## 4. Agent definition
+## 4. Agent 정의
 
-The agent definition code `agent.py` in the `google_search_agent` folder is where the agent's logic is written:
+`google_search_agent` 폴더의 agent 정의 코드 `agent.py`는 agent의 로직이 작성되는 곳입니다:
 
 
 ```py
 from google.adk.agents import Agent
-from google.adk.tools import google_search  # Import the tool
+from google.adk.tools import google_search  # 도구 import
 
 root_agent = Agent(
    name="google_search_agent",
-   model="gemini-2.0-flash-exp", # if this model does not work, try below
+   model="gemini-2.0-flash-exp", # 이 모델이 작동하지 않으면 아래를 시도하세요
    #model="gemini-2.0-flash-live-001",
-   description="Agent to answer questions using Google Search.",
-   instruction="Answer the question using the Google Search tool.",
+   description="Google Search를 사용하여 질문에 답하는 Agent입니다.",
+   instruction="Google Search 도구를 사용하여 질문에 답하세요.",
    tools=[google_search],
 )
 ```
 
-Notice how easily you integrated [grounding with Google Search](https://ai.google.dev/gemini-api/docs/grounding?lang=python#configure-search) capabilities.  The `Agent` class and the `google_search` tool handle the complex interactions with the LLM and grounding with the search API, allowing you to focus on the agent's *purpose* and *behavior*.
+[Google Search와의 grounding](https://ai.google.dev/gemini-api/docs/grounding?lang=python#configure-search) 기능을 얼마나 쉽게 통합했는지 주목하세요. `Agent` 클래스와 `google_search` 도구는 LLM과의 복잡한 상호작용과 검색 API와의 grounding을 처리하여 agent의 *목적*과 *행동*에 집중할 수 있게 해줍니다.
 
 ![intro_components.png](../assets/quickstart-streaming-tool.png)
 
 
-The server and client architecture enables real-time, bidirectional communication between web clients and AI agents with proper session isolation and resource management.
+서버와 클라이언트 아키텍처는 적절한 세션 격리와 리소스 관리로 웹 클라이언트와 AI agent 간의 실시간 양방향 통신을 가능하게 합니다.
 
-## 5. Server side code overview {#5.-server-side-code-overview}
+## 5. 서버 측 코드 개요 {#5.-server-side-code-overview}
 
-The FastAPI server provides real-time communication between web clients and the AI agent.
+FastAPI 서버는 웹 클라이언트와 AI agent 간의 실시간 통신을 제공합니다.
 
-### Bidirectional communication overview {#4.-bidi-comm-overview}
+### 양방향 통신 개요 {#4.-bidi-comm-overview}
 
-#### Client-to-Agent Flow:
-1. **Connection Establishment** - Client opens SSE connection to `/events/{user_id}`, triggering session creation and storing request queue in `active_sessions`
-2. **Message Transmission** - Client sends POST to `/send/{user_id}` with JSON payload containing `mime_type` and `data`
-3. **Queue Processing** - Server retrieves session's `live_request_queue` and forwards message to agent via `send_content()` or `send_realtime()`
+#### 클라이언트-에이전트 플로우:
+1. **연결 설정** - 클라이언트가 `/events/{user_id}`에 SSE 연결을 열어 세션 생성 및 `active_sessions`에 요청 큐 저장을 트리거
+2. **메시지 전송** - 클라이언트가 `mime_type`과 `data`를 포함한 JSON 페이로드로 `/send/{user_id}`에 POST 전송
+3. **큐 처리** - 서버가 세션의 `live_request_queue`를 검색하고 `send_content()` 또는 `send_realtime()`을 통해 메시지를 agent에 전달
 
-#### Agent-to-Client Flow:
-1. **Event Generation** - Agent processes requests and generates events through `live_events` async generator
-2. **Stream Processing** - `agent_to_client_sse()` filters events and formats them as SSE-compatible JSON
-3. **Real-time Delivery** - Events stream to client via persistent HTTP connection with proper SSE headers
+#### 에이전트-클라이언트 플로우:
+1. **이벤트 생성** - Agent가 요청을 처리하고 `live_events` 비동기 생성기를 통해 이벤트 생성
+2. **스트림 처리** - `agent_to_client_sse()`가 이벤트를 필터링하고 SSE 호환 JSON으로 포맷
+3. **실시간 전달** - 이벤트가 적절한 SSE 헤더와 함께 지속적인 HTTP 연결을 통해 클라이언트로 스트림
 
-#### Session Management:
-- **Per-User Isolation** - Each user gets unique session stored in `active_sessions` dict
-- **Lifecycle Management** - Sessions auto-cleanup on disconnect with proper resource disposal
-- **Concurrent Support** - Multiple users can have simultaneous active sessions
+#### 세션 관리:
+- **사용자별 격리** - 각 사용자는 `active_sessions` 딕셔너리에 저장된 고유 세션을 가짐
+- **생명주기 관리** - 세션은 연결 해제 시 적절한 리소스 처분과 함께 자동 정리
+- **동시 지원** - 여러 사용자가 동시에 활성 세션을 가질 수 있음
 
-#### Error Handling:
-- **Session Validation** - POST requests validate session existence before processing
-- **Stream Resilience** - SSE streams handle exceptions and perform cleanup automatically
-- **Connection Recovery** - Clients can reconnect by re-establishing SSE connection
+#### 오류 처리:
+- **세션 검증** - POST 요청은 처리 전에 세션 존재를 검증
+- **스트림 복원력** - SSE 스트림은 예외를 처리하고 자동으로 정리 수행
+- **연결 복구** - 클라이언트는 SSE 연결을 재설정하여 재연결 가능
 
-#### Session Resumption:
-- **Live Session Resumption** - Enables transparent reconnection to interrupted live conversations
-- **Handle Caching** - System automatically caches session handles for recovery
-- **Reliability Enhancement** - Improves resilience against network instability during streaming
+#### 세션 재개:
+- **라이브 세션 재개** - 중단된 라이브 대화에 대한 투명한 재연결 활성화
+- **핸들 캐싱** - 시스템이 복구를 위해 세션 핸들을 자동으로 캐시
+- **신뢰성 향상** - 스트리밍 중 네트워크 불안정에 대한 복원력 개선
 
 
 ### Agent Session Management
@@ -695,37 +694,37 @@ async function sendMessage(message) {
 
 The client architecture enables seamless real-time communication with both text and audio modalities, using modern web APIs for professional-grade audio processing.
 
-## Summary
+## 요약
 
-This application demonstrates a complete real-time AI agent system with the following key features:
+이 애플리케이션은 다음 주요 기능을 가진 완전한 실시간 AI agent 시스템을 보여줍니다:
 
-**Architecture Highlights**:
-- **Real-time**: Streaming responses with partial text updates and continuous audio
-- **Robust**: Comprehensive error handling and automatic recovery mechanisms
-- **Modern**: Uses latest web standards (AudioWorklet, SSE, ES6 modules)
+**아키텍처 하이라이트**:
+- **실시간**: 부분 텍스트 업데이트와 연속 오디오를 통한 스트리밍 응답
+- **견고함**: 포괄적인 오류 처리 및 자동 복구 메커니즘
+- **현대적**: 최신 웹 표준 사용 (AudioWorklet, SSE, ES6 모듈)
 
-The system provides a foundation for building sophisticated AI applications that require real-time interaction, web search capabilities, and multimedia communication.
+이 시스템은 실시간 상호작용, 웹 검색 기능 및 멀티미디어 통신이 필요한 정교한 AI 애플리케이션을 구축하기 위한 기반을 제공합니다.
 
-### Next steps for production
+### 프로덕션을 위한 다음 단계
 
-To deploy this system in a production environment, consider implementing the following improvements:
+이 시스템을 프로덕션 환경에 배포하려면 다음 개선사항을 구현하는 것을 고려하세요:
 
-#### Security
-- **Authentication**: Replace random session IDs with proper user authentication
-- **API Key Security**: Use environment variables or secret management services
-- **HTTPS**: Enforce TLS encryption for all communications
-- **Rate Limiting**: Prevent abuse and control API costs
+#### 보안
+- **인증**: 랜덤 세션 ID를 적절한 사용자 인증으로 교체
+- **API Key 보안**: 환경 변수 또는 비밀 관리 서비스 사용
+- **HTTPS**: 모든 통신에 TLS 암호화 강제
+- **속도 제한**: 남용 방지 및 API 비용 제어
 
-#### Scalability
-- **Persistent Storage**: Replace in-memory sessions with a persistent session
-- **Load Balancing**: Support multiple server instances with shared session state
-- **Audio Optimization**: Implement compression to reduce bandwidth usage
+#### 확장성
+- **영구 저장소**: 메모리 내 세션을 영구 세션으로 교체
+- **로드 밸런싱**: 공유 세션 상태로 여러 서버 인스턴스 지원
+- **오디오 최적화**: 대역폭 사용량 감소를 위한 압축 구현
 
-#### Monitoring
-- **Error Tracking**: Monitor and alert on system failures
-- **API Cost Monitoring**: Track Google Search and Gemini usage to prevent budget overruns
-- **Performance Metrics**: Monitor response times and audio latency
+#### 모니터링
+- **오류 추적**: 시스템 장애에 대한 모니터링 및 알림
+- **API 비용 모니터링**: 예산 초과 방지를 위한 Google Search 및 Gemini 사용량 추적
+- **성능 메트릭**: 응답 시간 및 오디오 지연 시간 모니터링
 
-#### Infrastructure
-- **Containerization**: Package with Docker for consistent deployments with Cloud Run or Agent Engine
-- **Health Checks**: Implement endpoint monitoring for uptime tracking
+#### 인프라
+- **컨테이너화**: Cloud Run 또는 Agent Engine과 함께 일관된 배포를 위한 Docker로 패키징
+- **헬스 체크**: 가동 시간 추적을 위한 엔드포인트 모니터링 구현
