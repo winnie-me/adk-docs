@@ -3,8 +3,23 @@ import json
 import base64
 from langfuse import get_client
 from langfuse.media import LangfuseMedia
-from audio_utils import pcm_to_mp3
+from pydub import AudioSegment
+import io
 from google_search_agent.session_manager import AudioBuffer
+
+def pcm_to_mp3(pcm_data: bytes, is_input: bool = False) -> bytes:
+    """PCM을 MP3로 변환"""
+    frame_rate = 16000 if is_input else 24000  # 입력은 48kHz, 출력은 24kHz
+    
+    audio = AudioSegment(
+        data=pcm_data,
+        sample_width=2,
+        frame_rate=frame_rate,
+        channels=1
+    )
+    buffer = io.BytesIO()
+    audio.export(buffer, format="mp3", bitrate="128k")
+    return buffer.getvalue()
 
 class EventHandler:
     def __init__(self, user_id: str, buffer: AudioBuffer):
@@ -22,44 +37,6 @@ class EventHandler:
         if output_text := getattr(event, "output_transcription", None):
             if hasattr(output_text, "text"):
                 self.buffer.output_text += output_text.text
-    
-    def _log_text(self, text: str, span_name: str):
-        """텍스트 로깅"""
-        if self.turn_span:
-            try:
-                self.turn_span.update(input={
-                    "input_text": text,
-                    "size": len(text),
-                })
-            except Exception as e:
-                print(f"[WARNING] Failed to update turn span: {e}")
-                # fallback: 새로운 span 생성
-                with self.langfuse.start_as_current_span(name=span_name) as span:
-                    span.update(metadata={
-                        f"{span_name.split('-')[0]}_text": text,
-                        "size": len(text),
-                    })
-    
-    def _log_audio(self, buffer_data: bytearray, span_name: str, is_input: bool):
-        """오디오 로깅"""
-        mp3_data = pcm_to_mp3(bytes(buffer_data), is_input=is_input)
-        audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
-
-        log_data = {"size": len(buffer_data), "audio": audio_media}
-        if self.turn_span:
-            try:
-                if is_input:
-                    self.turn_span.update(input=log_data)
-                else:
-                    self.turn_span.update(output=log_data)
-            except Exception as e:
-                print(f"[WARNING] Failed to update turn span with audio: {e}")
-                # fallback: 새로운 span 생성
-                with self.langfuse.start_as_current_span(name=span_name) as span:
-                    if is_input:
-                        span.update(input={"size": len(buffer_data), "audio": audio_media})
-                    else:
-                        span.update(output={"size": len(buffer_data), "audio": audio_media})
     
     async def _handle_turn_complete(self) -> AsyncGenerator[str, None]:
         """턴 완료 시 버퍼 처리"""
@@ -143,6 +120,7 @@ class EventHandler:
         """툴 호출 및 실행 결과 처리"""
         input_log_data = {}
         output_log_data = {}
+
         # 1. 툴 호출 시작
         if hasattr(part, 'executable_code') and part.executable_code:
             code = part.executable_code.code
@@ -163,7 +141,6 @@ class EventHandler:
                     }
                 )
 
-    
     async def process_events(self, live_events) -> AsyncGenerator[str, None]:
         """이벤트 스트림 처리"""
         async for event in live_events:
@@ -171,13 +148,9 @@ class EventHandler:
                 not self.turn_span and 
                 len(self.buffer.input_text) <= 0
             ):
-                # self.turn_span = self.langfuse.start_span(name="conversation-turn") # 즉시 새롭게 생성 
-                self.turn_span_manager = self.langfuse.start_as_current_span(name="conversation-turn") # 즉시 새롭게 생성 
+                self.turn_span_manager = self.langfuse.start_as_current_span(name="conversation-turn")
                 self.turn_span = self.turn_span_manager.__enter__()
-
-                input_transcription = getattr(event, "input_transcription", None)
-                stripped = (input_transcription.text.strip() if hasattr(input_transcription, "text") and input_transcription.text else "")
-                print(f"[TRANSCRIPTION]: start conversation-turn - 1 {event} stripped: {stripped}")
+                print(f"[TRANSCRIPTION]: start conversation-turn")
 
             self._handle_transcription(event) # 오디오 to 텍스트 변환 버퍼 기록 
             
