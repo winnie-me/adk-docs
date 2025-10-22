@@ -185,12 +185,12 @@ async def agent_to_client_sse(live_events, user_id):
                 }
  
                 yield f"data: {json.dumps(message)}\n\n"
-                print(f"[AGENT TO CLIENT]: audio/pcm: {len(audio_data)} bytes.")
+                # print(f"[AGENT TO CLIENT]: audio/pcm: {len(audio_data)} bytes.")
 
                 # 전역 버퍼에 저장
                 if user_id in audio_buffers:
                     audio_buffers[user_id]["output"].extend(audio_data)
-                    print(f"[BUFFER]: user {user_id} output buffer size: {len(audio_buffers[user_id]['output'])} bytes")
+                    # print(f"[BUFFER]: user {user_id} output buffer size: {len(audio_buffers[user_id]['output'])} bytes")
                 continue
 
         # If it's text and a parial text, send it
@@ -306,7 +306,7 @@ async def send_message_endpoint(user_id: int, request: Request):
             audio_buffers[user_id_str]["input"].extend(decoded_data)
             print(f"[BUFFER]: user {user_id_str} input buffer size: {len(audio_buffers[user_id_str]['input'])} bytes")
         
-        print(f"[CLIENT TO AGENT]: audio/pcm: {len(decoded_data)} bytes")
+        # print(f"[CLIENT TO AGENT]: audio/pcm: {len(decoded_data)} bytes")
         # print(f"[CLIENT TO AGENT]: decoded_data: {decoded_data}")
     else:
         return {"error": f"Mime type not supported: {mime_type}"}
