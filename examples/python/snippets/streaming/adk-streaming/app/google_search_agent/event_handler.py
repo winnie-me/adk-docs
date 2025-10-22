@@ -2,24 +2,24 @@ from typing import AsyncGenerator
 import json
 import base64
 from langfuse import get_client
-from langfuse.media import LangfuseMedia
-from pydub import AudioSegment
-import io
+# from langfuse.media import LangfuseMedia
+# from pydub import AudioSegment
+# import io
 from google_search_agent.session_manager import AudioBuffer
 
-def pcm_to_mp3(pcm_data: bytes, is_input: bool = False) -> bytes:
-    """PCM을 MP3로 변환"""
-    frame_rate = 16000 if is_input else 24000  # 입력은 48kHz, 출력은 24kHz
+# def pcm_to_mp3(pcm_data: bytes, is_input: bool = False) -> bytes:
+#     """PCM을 MP3로 변환"""
+#     frame_rate = 16000 if is_input else 24000  # 입력은 48kHz, 출력은 24kHz
     
-    audio = AudioSegment(
-        data=pcm_data,
-        sample_width=2,
-        frame_rate=frame_rate,
-        channels=1
-    )
-    buffer = io.BytesIO()
-    audio.export(buffer, format="mp3", bitrate="128k")
-    return buffer.getvalue()
+#     audio = AudioSegment(
+#         data=pcm_data,
+#         sample_width=2,
+#         frame_rate=frame_rate,
+#         channels=1
+#     )
+#     buffer = io.BytesIO()
+#     audio.export(buffer, format="mp3", bitrate="128k")
+#     return buffer.getvalue()
 
 class EventHandler:
     def __init__(self, user_id: str, buffer: AudioBuffer):
@@ -54,21 +54,21 @@ class EventHandler:
             output_log_data["text"] = self.buffer.output_text
             output_log_data["text_size"] = len(self.buffer.output_text)
         
-        # 입력 오디오
-        if self.buffer.input:
-            mp3_data = pcm_to_mp3(bytes(self.buffer.input), is_input=True)
-            audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
-            input_log_data["audio"] = audio_media
-            input_log_data["audio_size"] = len(self.buffer.input)
-            print(f"[INPUT AUDIO]: {len(self.buffer.input)} bytes")
+        # # 입력 오디오
+        # if self.buffer.input:
+        #     mp3_data = pcm_to_mp3(bytes(self.buffer.input), is_input=True)
+        #     audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
+        #     input_log_data["audio"] = audio_media
+        #     input_log_data["audio_size"] = len(self.buffer.input)
+        #     print(f"[INPUT AUDIO]: {len(self.buffer.input)} bytes")
 
-        # 출력 오디오
-        if self.buffer.output:
-            mp3_data = pcm_to_mp3(bytes(self.buffer.output), is_input=False)
-            audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
-            output_log_data["audio"] = audio_media
-            output_log_data["audio_size"] = len(self.buffer.output)
-            print(f"[OUTPUT AUDIO]: {len(self.buffer.output)} bytes")
+        # # 출력 오디오
+        # if self.buffer.output:
+        #     mp3_data = pcm_to_mp3(bytes(self.buffer.output), is_input=False)
+        #     audio_media = LangfuseMedia(content_bytes=mp3_data, content_type="audio/mp3")
+        #     output_log_data["audio"] = audio_media
+        #     output_log_data["audio_size"] = len(self.buffer.output)
+        #     print(f"[OUTPUT AUDIO]: {len(self.buffer.output)} bytes")
         
         if self.turn_span:
             self.turn_span.update(input=input_log_data, output=output_log_data)
