@@ -2,43 +2,54 @@ from typing import AsyncGenerator
 import json
 import base64
 from google.adk.events.event import Event
+from google.genai import types
 from langfuse import get_client
-from google_search_agent.session_manager import AudioBuffer
+from google_search_agent.session_manager import UserContentBuffer
 
 class EventHandler:
-    def __init__(self, user_id: str, buffer: AudioBuffer):
+    def __init__(self, user_id: str, buffer: UserContentBuffer, is_audio: bool):
         self.user_id = user_id
         self.buffer = buffer
         self.langfuse = get_client()
+        self.is_audio = is_audio
         self.turn_span = None  # turn 단위 span 추적
     
-    def _handle_transcription(self, event):
+    def _handle_transcription(self, event: Event):
         """텍스트 전사 처리"""
 
         if input_text := getattr(event, "input_transcription", None):
-            self.buffer.input_text += input_text.text
+            self.buffer.input_audio_to_text += input_text.text
         
         if output_text := getattr(event, "output_transcription", None):
             if hasattr(output_text, "text"):
-                self.buffer.output_text += output_text.text
+                self.buffer.output_audio_to_text += output_text.text
     
     async def _handle_turn_complete(self) -> AsyncGenerator[str, None]:
         """턴 완료 시 버퍼 처리"""
         input_log_data = {}
         output_log_data = {}
         # 입력 텍스트
-        if self.buffer.input_text:
+        if self.is_audio and self.buffer.input_audio_to_text:
+            print(f"[INPUT TEXT]: {self.buffer.input_audio_to_text}")
+            input_log_data["text"] = self.buffer.input_audio_to_text
+            input_log_data["size"] = len(self.buffer.input_audio_to_text)
+        if not self.is_audio and self.buffer.input_text:
             print(f"[INPUT TEXT]: {self.buffer.input_text}")
             input_log_data["text"] = self.buffer.input_text
-            input_log_data["text_size"] = len(self.buffer.input_text)
-        
+            input_log_data["size"] = len(self.buffer.input_text)
+
         # 출력 텍스트
-        if self.buffer.output_text:
+        if self.is_audio and self.buffer.output_audio_to_text:
+            print(f"[OUTPUT TEXT]: {self.buffer.output_audio_to_text}")
+            output_log_data["text"] = self.buffer.output_audio_to_text
+            output_log_data["size"] = len(self.buffer.output_audio_to_text)
+        if not self.is_audio and self.buffer.output_text:
             print(f"[OUTPUT TEXT]: {self.buffer.output_text}")
             output_log_data["text"] = self.buffer.output_text
-            output_log_data["text_size"] = len(self.buffer.output_text)
-        
+            output_log_data["size"] = len(self.buffer.output_text)
+
         if self.turn_span:
+            print(f"[TURN SPAN]: {self.turn_span}")
             self.turn_span.update(input=input_log_data, output=output_log_data)
         if not self.turn_span:
             print(f"[WARNING] No turn conversation-turn span found")
@@ -46,20 +57,17 @@ class EventHandler:
                 span.update(input=input_log_data, output=output_log_data)
 
         # turn_span 종료
-        if self.turn_span and len(self.buffer.input_text) > 0:
+        if self.turn_span and ((self.is_audio and len(self.buffer.input_audio_to_text) > 0) or (not self.is_audio and len(self.buffer.input_text) > 0)):
             try:
                 self.turn_span.end()
-                print(f"[TURN COMPLETE]: conversation-turn span ended {self.buffer}")
+                # print(f"[TURN COMPLETE]: conversation-turn span ended {self.buffer}")
             except Exception as e:
                 print(f"[WARNING] Failed to end turn span: {e}")
             finally:
                 self.turn_span = None
-                self.buffer.input_text = ""
-                self.buffer.output_text = ""
-                self.buffer.input.clear()
-                self.buffer.output.clear()
+                self.buffer.clear_all()
     
-    def _handle_audio_event(self, part) -> dict | None:
+    def _handle_audio_event(self, part: types.Part) -> dict | None:
         """오디오 이벤트 처리"""
         if not (part.inline_data and part.inline_data.mime_type.startswith("audio/pcm")):
             return None
@@ -74,17 +82,19 @@ class EventHandler:
             "data": base64.b64encode(audio_data).decode("ascii")
         }
     
-    def _handle_text_event(self, part, event) -> dict | None:
+    def _handle_text_event(self, part: types.Part, event: Event) -> dict | None:
         """텍스트 이벤트 처리"""
         if part.text and event.partial:
-            print(f"[TEXT]: {part.text}")
+            # print(f"[TEXT]: {part.text}")
+            # print(f"[TEXT] (type): {type(part.text)}")
+            self.buffer.output_text += part.text
             return {
                 "mime_type": "text/plain",
                 "data": part.text
             }
         return None
     
-    def _handle_tool_events(self, part):
+    def _handle_tool_events(self, part: types.Part):
         """툴 호출 및 실행 결과 처리"""
         input_log_data = {}
         output_log_data = {}
@@ -113,10 +123,10 @@ class EventHandler:
         """이벤트 스트림 처리"""
         async for event in live_events:
             event: Event = event
-            
+
             if (
                 not self.turn_span and 
-                len(self.buffer.input_text) <= 0
+                ((self.is_audio and len(self.buffer.input_audio_to_text) <= 0) or (not self.is_audio and len(self.buffer.input_text) <= 0))
             ):
                 self.turn_span_manager = self.langfuse.start_as_current_span(name="conversation-turn")
                 self.turn_span = self.turn_span_manager.__enter__()
@@ -145,7 +155,7 @@ class EventHandler:
                 continue
             
             # 텍스트 처리
-            if message := self._handle_text_event(part, event):
+            if message := self._handle_text_event(part0, event):
                 yield f"data: {json.dumps(message)}\n\n"
             
             

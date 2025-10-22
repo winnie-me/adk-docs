@@ -4,26 +4,28 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 from google.adk.agents.run_config import RunConfig
 
-class AudioBuffer:
+class UserContentBuffer:
     def __init__(self):
         self.input = bytearray()
         self.output = bytearray()
+        self.input_audio_to_text = ""
+        self.output_audio_to_text = ""
         self.input_text = ""
         self.output_text = ""
-    
-    def clear_input(self):
+
+    def clear_all(self):
         self.input.clear()
-        self.input_text = ""
-    
-    def clear_output(self):
         self.output.clear()
+        self.input_audio_to_text = ""
+        self.output_audio_to_text = ""
+        self.input_text = ""
         self.output_text = ""
 
 class UserSession:
     def __init__(self, user_id: str, queue: LiveRequestQueue):
         self.user_id = user_id
         self.queue = queue
-        self.buffer = AudioBuffer()
+        self.buffer = UserContentBuffer()
     
     def cleanup(self):
         self.queue.close()

@@ -47,14 +47,13 @@ async def start_agent_session(user_id: str, is_audio: bool = False) -> AsyncGene
     )
     return live_events
 
-# @observe(name="agent_to_client_sse")
-async def agent_to_client_sse(live_events: AsyncGenerator[Event, None], user_id: str) -> AsyncGenerator[str, None]:
+async def agent_to_client_sse(live_events: AsyncGenerator[Event, None], user_id: str, is_audio: bool) -> AsyncGenerator[str, None]:
     """Agent to client communication via SSE"""
     user_session = session_manager.get_session(user_id)
     if not user_session:
         return
     
-    handler = EventHandler(user_id, user_session.buffer)
+    handler = EventHandler(user_id, user_session.buffer, is_audio)
     async for data in handler.process_events(live_events):
         yield data
 
@@ -93,10 +92,9 @@ async def sse_endpoint(user_id: int, is_audio: str = "false"):
     
     print(f"Client #{user_id} connected via SSE, audio mode: {is_audio}")
 
-    # @observe(name="event_generator")
     async def event_generator():
         try:
-            async for data in agent_to_client_sse(live_events, user_id_str):
+            async for data in agent_to_client_sse(live_events, user_id_str, is_audio):
                 yield data
         except Exception as e:
             print(f"Error in SSE stream: {e}")
@@ -134,6 +132,8 @@ async def send_message_endpoint(user_id: int, request: Request):
         content = Content(role="user", parts=[Part.from_text(text=data)])
         user_session.queue.send_content(content=content)
         print(f"[CLIENT TO AGENT]: {data}")
+
+        user_session.buffer.input_text += data
     
     elif mime_type == "audio/pcm":
         decoded_data = base64.b64decode(data)
