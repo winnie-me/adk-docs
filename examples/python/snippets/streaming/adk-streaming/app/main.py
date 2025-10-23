@@ -19,6 +19,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
+from langfuse import get_client
 
 from google_search_agent.agent import root_agent
 from google_search_agent.langfuse import setup_langfuse
@@ -83,6 +84,7 @@ async def root():
     return FileResponse(os.path.join(STATIC_DIR, "index.html"))
 
 
+langfuse = get_client()
 # @observe(name="sse_endpoint")
 @app.get("/events/{user_id}")
 async def sse_endpoint(user_id: int, is_audio: str = "false"):
@@ -100,6 +102,8 @@ async def sse_endpoint(user_id: int, is_audio: str = "false"):
             print(f"Error in SSE stream: {e}")
         finally:
             session_manager.remove_session(user_id_str)
+            # langfuse.flush()
+            langfuse.shutdown() # 내부적으로 flush 되는것 같은데 확인 필요 
             print(f"Client #{user_id} disconnected from SSE")
 
     return StreamingResponse(

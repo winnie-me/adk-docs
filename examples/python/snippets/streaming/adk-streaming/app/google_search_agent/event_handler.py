@@ -101,19 +101,19 @@ class EventHandler:
         # 1. 툴 호출 시작
         if hasattr(part, 'executable_code') and part.executable_code:
             code = part.executable_code.code
-            span = self.turn_span.start_span(name="tool-call")
+            span = self.turn_span.start_observation(name="tool-call", as_type="tool")
             span.update(input={"code": code})
             span.end()
         
-        # 2. 툴 실행 결과
-        if hasattr(part, 'code_execution_result') and part.code_execution_result:
-            result = part.code_execution_result
-            span = self.turn_span.start_span(name="tool-result")
-            span.update(output={
-                "outcome": str(result.outcome),
-                "output": str(result.output),
-            })
-            span.end()
+        # 2. 툴 실행 결과 : live chat 에서는 필요없어 보임 
+        # if hasattr(part, 'code_execution_result') and part.code_execution_result:
+        #     result = part.code_execution_result
+        #     span = self.turn_span.start_span(name="tool-result")
+        #     span.update(output={
+        #         "outcome": str(result.outcome),
+        #         "output": str(result.output),
+        #     })
+        #     span.end()
 
 
     async def process_events(self, live_events: AsyncGenerator[Event, None]) -> AsyncGenerator[str, None]:
@@ -124,8 +124,11 @@ class EventHandler:
             if not self.turn_span:
                 # self.turn_span_manager = self.langfuse.start_as_current_span(name="conversation-turn")
                 # self.turn_span = self.turn_span_manager.__enter__()
-                self.turn_span = self.langfuse.start_span(name="conversation-turn")
+                self.turn_span = self.langfuse.start_observation(name="conversation-turn", as_type="generation")
                 self.turn_span.update_trace(session_id=self.session_id)
+                self.turn_span.update_trace(user_id=self.user_id)
+                self.turn_span.update(user_id=self.user_id)
+                self.langfuse.flush() # 즉시 전송. 확인 후 제거 예정 
                 print(f"[TRANSCRIPTION]: start conversation-turn - 1")
 
 
