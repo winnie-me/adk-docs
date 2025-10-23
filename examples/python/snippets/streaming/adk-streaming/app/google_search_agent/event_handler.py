@@ -7,13 +7,14 @@ from langfuse import get_client
 from google_search_agent.session_manager import UserContentBuffer
 
 class EventHandler:
-    def __init__(self, user_id: str, buffer: UserContentBuffer, is_audio: bool):
+    def __init__(self, user_id: str, buffer: UserContentBuffer, is_audio: bool, session_id: str):
         self.user_id = user_id
         self.buffer = buffer
         self.langfuse = get_client()
         self.is_audio = is_audio
         self.turn_span = None  # turn 단위 span 추적
-    
+        self.session_id = session_id
+
     def _handle_transcription(self, event: Event):
         """텍스트 전사 처리"""
 
@@ -28,33 +29,35 @@ class EventHandler:
         """턴 완료 시 버퍼 처리"""
         input_log_data = {}
         output_log_data = {}
-        # 입력 텍스트
-        if self.is_audio and self.buffer.input_audio_to_text:
-            print(f"[INPUT TEXT]: {self.buffer.input_audio_to_text}")
-            input_log_data["text"] = self.buffer.input_audio_to_text
-            input_log_data["size"] = len(self.buffer.input_audio_to_text)
-        if not self.is_audio and self.buffer.input_text:
-            print(f"[INPUT TEXT]: {self.buffer.input_text}")
-            input_log_data["text"] = self.buffer.input_text
-            input_log_data["size"] = len(self.buffer.input_text)
+        input_text = None
+        output_text = None
+
+        if self.is_audio:
+            input_text = self.buffer.input_audio_to_text
+            output_text = self.buffer.output_audio_to_text
+        else:
+            input_text = self.buffer.input_text
+            output_text = self.buffer.output_text
+
+        # 입력 텍스트 처리 (오디오/텍스트 공통)
+        if input_text:
+            print(f"[INPUT TEXT]: {input_text}")
+            input_log_data["text"] = input_text
+            input_log_data["size"] = len(input_text)
 
         # 출력 텍스트
-        if self.is_audio and self.buffer.output_audio_to_text:
-            print(f"[OUTPUT TEXT]: {self.buffer.output_audio_to_text}")
-            output_log_data["text"] = self.buffer.output_audio_to_text
-            output_log_data["size"] = len(self.buffer.output_audio_to_text)
-        if not self.is_audio and self.buffer.output_text:
-            print(f"[OUTPUT TEXT]: {self.buffer.output_text}")
-            output_log_data["text"] = self.buffer.output_text
-            output_log_data["size"] = len(self.buffer.output_text)
+        if output_text:
+            print(f"[OUTPUT TEXT]: {output_text}")
+            output_log_data["text"] = output_text
+            output_log_data["size"] = len(output_text)
 
         if self.turn_span:
-            print(f"[TURN SPAN]: {self.turn_span}")
             self.turn_span.update(input=input_log_data, output=output_log_data)
-        if not self.turn_span:
+        elif not self.turn_span:
             print(f"[WARNING] No turn conversation-turn span found")
             with self.langfuse.start_as_current_span(name="conversation-turn") as span:
                 span.update(input=input_log_data, output=output_log_data)
+                # span.update_trace(session_id=self.session_id)
 
         # turn_span 종료
         if self.turn_span and ((self.is_audio and len(self.buffer.input_audio_to_text) > 0) or (not self.is_audio and len(self.buffer.input_text) > 0)):
@@ -96,41 +99,33 @@ class EventHandler:
     
     def _handle_tool_events(self, part: types.Part):
         """툴 호출 및 실행 결과 처리"""
-        input_log_data = {}
-        output_log_data = {}
-
         # 1. 툴 호출 시작
         if hasattr(part, 'executable_code') and part.executable_code:
             code = part.executable_code.code
-            input_log_data["code"] = code
-            with self.langfuse.start_as_current_span(name="tool-call") as span:
+            with self.turn_span.start_span(name="tool-call") as span:
                 span.update(input={"code": code})
         
         # 2. 툴 실행 결과
         if hasattr(part, 'code_execution_result') and part.code_execution_result:
             result = part.code_execution_result
-            output_log_data["outcome"] = str(result.outcome)
-            output_log_data["output"] = str(result.output)
-            with self.langfuse.start_as_current_span(name="tool-result") as span:
-                span.update(
-                    output={
-                        "outcome": str(result.outcome),
-                        "output": str(result.output),
-                    }
-                )
+            with self.turn_span.start_span(name="tool-result") as span:
+                span.update(output={
+                    "outcome": str(result.outcome),
+                    "output": str(result.output),
+                })
+
 
     async def process_events(self, live_events: AsyncGenerator[Event, None]) -> AsyncGenerator[str, None]:
         """이벤트 스트림 처리"""
         async for event in live_events:
             event: Event = event
 
-            if (
-                not self.turn_span and 
-                ((self.is_audio and len(self.buffer.input_audio_to_text) <= 0) or (not self.is_audio and len(self.buffer.input_text) <= 0))
-            ):
+            if not self.turn_span:
                 self.turn_span_manager = self.langfuse.start_as_current_span(name="conversation-turn")
                 self.turn_span = self.turn_span_manager.__enter__()
-                print(f"[TRANSCRIPTION]: start conversation-turn")
+                self.turn_span.update_trace(session_id=self.session_id)
+                print(f"[TRANSCRIPTION]: start conversation-turn - 1")
+
 
             self._handle_transcription(event) # 오디오 to 텍스트 변환 버퍼 기록 
             

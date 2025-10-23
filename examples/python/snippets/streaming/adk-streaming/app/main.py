@@ -32,7 +32,7 @@ load_dotenv()
 
 APP_NAME = "ADK Streaming example"
 
-async def start_agent_session(user_id: str, is_audio: bool = False) -> AsyncGenerator[Event, None]:
+async def start_agent_session(user_id: str, is_audio: bool = False) -> tuple[AsyncGenerator[Event, None], str]:
     """Starts an agent session"""
     runner = InMemoryRunner(app_name=APP_NAME, agent=root_agent)
     
@@ -45,15 +45,15 @@ async def start_agent_session(user_id: str, is_audio: bool = False) -> AsyncGene
         live_request_queue=queue,
         run_config=run_config,
     )
-    return live_events
+    return live_events, session.id
 
-async def agent_to_client_sse(live_events: AsyncGenerator[Event, None], user_id: str, is_audio: bool) -> AsyncGenerator[str, None]:
+async def agent_to_client_sse(live_events: AsyncGenerator[Event, None], user_id: str, is_audio: bool, session_id: str) -> AsyncGenerator[str, None]:
     """Agent to client communication via SSE"""
     user_session = session_manager.get_session(user_id)
     if not user_session:
         return
     
-    handler = EventHandler(user_id, user_session.buffer, is_audio)
+    handler = EventHandler(user_id, user_session.buffer, is_audio, session_id)
     async for data in handler.process_events(live_events):
         yield data
 
@@ -88,13 +88,13 @@ async def root():
 async def sse_endpoint(user_id: int, is_audio: str = "false"):
     """SSE endpoint for agent to client communication"""
     user_id_str = str(user_id)
-    live_events = await start_agent_session(user_id_str, is_audio == "true")
+    live_events, session_id = await start_agent_session(user_id_str, is_audio == "true")
     
     print(f"Client #{user_id} connected via SSE, audio mode: {is_audio}")
 
     async def event_generator():
         try:
-            async for data in agent_to_client_sse(live_events, user_id_str, is_audio):
+            async for data in agent_to_client_sse(live_events, user_id_str, (is_audio == "true"), session_id):
                 yield data
         except Exception as e:
             print(f"Error in SSE stream: {e}")
