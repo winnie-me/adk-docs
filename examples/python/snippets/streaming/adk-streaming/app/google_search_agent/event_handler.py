@@ -53,11 +53,10 @@ class EventHandler:
 
         if self.turn_span:
             self.turn_span.update(input=input_log_data, output=output_log_data)
-        elif not self.turn_span:
-            print(f"[WARNING] No turn conversation-turn span found")
-            with self.langfuse.start_as_current_span(name="conversation-turn") as span:
-                span.update(input=input_log_data, output=output_log_data)
-                # span.update_trace(session_id=self.session_id)
+        # elif not self.turn_span:
+            # print(f"[WARNING] No turn conversation-turn span found")
+            # self.turn_span = self.langfuse.start_span(name="conversation-turn")
+            # self.turn_span.update(input=input_log_data, output=output_log_data)
 
         # turn_span 종료
         if self.turn_span and ((self.is_audio and len(self.buffer.input_audio_to_text) > 0) or (not self.is_audio and len(self.buffer.input_text) > 0)):
@@ -102,17 +101,19 @@ class EventHandler:
         # 1. 툴 호출 시작
         if hasattr(part, 'executable_code') and part.executable_code:
             code = part.executable_code.code
-            with self.turn_span.start_span(name="tool-call") as span:
-                span.update(input={"code": code})
+            span = self.turn_span.start_span(name="tool-call")
+            span.update(input={"code": code})
+            span.end()
         
         # 2. 툴 실행 결과
         if hasattr(part, 'code_execution_result') and part.code_execution_result:
             result = part.code_execution_result
-            with self.turn_span.start_span(name="tool-result") as span:
-                span.update(output={
-                    "outcome": str(result.outcome),
-                    "output": str(result.output),
-                })
+            span = self.turn_span.start_span(name="tool-result")
+            span.update(output={
+                "outcome": str(result.outcome),
+                "output": str(result.output),
+            })
+            span.end()
 
 
     async def process_events(self, live_events: AsyncGenerator[Event, None]) -> AsyncGenerator[str, None]:
@@ -121,8 +122,9 @@ class EventHandler:
             event: Event = event
 
             if not self.turn_span:
-                self.turn_span_manager = self.langfuse.start_as_current_span(name="conversation-turn")
-                self.turn_span = self.turn_span_manager.__enter__()
+                # self.turn_span_manager = self.langfuse.start_as_current_span(name="conversation-turn")
+                # self.turn_span = self.turn_span_manager.__enter__()
+                self.turn_span = self.langfuse.start_span(name="conversation-turn")
                 self.turn_span.update_trace(session_id=self.session_id)
                 print(f"[TRANSCRIPTION]: start conversation-turn - 1")
 
