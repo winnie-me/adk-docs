@@ -147,20 +147,7 @@ Tool은 `temp:` 변수에 데이터를 쓸 수 있고, 후속 Tool이 이를 읽
         ```json
         {"result": "$123"}
         ```
-    
-    === "Java"
-    
-        이 Tool은 주식 가격의 모의 값을 검색합니다.
-    
-        ```java
-        --8<-- "examples/java/snippets/src/main/java/tools/StockPriceAgent.java:full_code"
-        ```
-    
-        이 Tool의 반환 값은 Map<String, Object>로 래핑됩니다.
-    
-        ```json
-        For input `GOOG`: {"symbol": "GOOG", "price": "1.0"}
-        ```
+
 
 ### 모범 사례
 
@@ -207,93 +194,15 @@ Tool function을 정의하고 `LongRunningFunctionTool` 클래스를 사용하�
     --8<-- "examples/python/snippets/tools/function-tools/human_in_the_loop.py:define_long_running_function"
     ```
 
-=== "Java"
-
-    ```java
-    import com.google.adk.agents.LlmAgent;
-    import com.google.adk.tools.LongRunningFunctionTool;
-    import java.util.HashMap;
-    import java.util.Map;
-    
-    public class ExampleLongRunningFunction {
-    
-      // Long Running function을 정의합니다.
-      // 환급 승인을 요청합니다.
-      public static Map<String, Object> askForApproval(String purpose, double amount) {
-        // 티켓 생성 및 알림 전송 시뮬레이션
-        System.out.println(
-            "Simulating ticket creation for purpose: " + purpose + ", amount: " + amount);
-    
-        // 티켓 링크와 함께 승인자에게 알림 전송
-        Map<String, Object> result = new HashMap<>();
-        result.put("status", "pending");
-        result.put("approver", "Sean Zhou");
-        result.put("purpose", purpose);
-        result.put("amount", amount);
-        result.put("ticket-id", "approval-ticket-1");
-        return result;
-      }
-    
-      public static void main(String[] args) throws NoSuchMethodException {
-        // Method를 LongRunningFunctionTool.create에 전달
-        LongRunningFunctionTool approveTool =
-            LongRunningFunctionTool.create(ExampleLongRunningFunction.class, "askForApproval");
-    
-        // Agent에 Tool 포함
-        LlmAgent approverAgent =
-            LlmAgent.builder()
-                // ...
-                .tools(approveTool)
-                .build();
-      }
-    }
-    ```
-
 ### 중간 / 최종 결과 업데이트
 
 Agent client는 long running function 호출이 있는 event를 받고 티켓의 상태를 확인합니다. 그런 다음 Agent client는 진행 상황을 업데이트하기 위해 중간 또는 최종 응답을 다시 보낼 수 있습니다. Framework는 이 값(None이더라도)을 LLM에게 다시 보내는 `FunctionResponse`의 내용에 패키징합니다.
-
-??? Tip "Java ADK에만 적용"
-
-    Function Tools와 함께 `ToolContext`를 전달할 때, 다음 중 하나가 참인지 확인하세요:
-
-    * Schema가 function signature에서 ToolContext 매개변수와 함께 전달됩니다:
-      ```
-      @com.google.adk.tools.Annotations.Schema(name = "toolContext") ToolContext toolContext
-      ```
-    또는
-
-    * 다음 `-parameters` 플래그가 mvn compiler plugin에 설정됩니다
-
-    ```
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.0</version> <!-- 또는 더 새로운 버전 -->
-                <configuration>
-                    <compilerArgs>
-                        <arg>-parameters</arg>
-                    </compilerArgs>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
-    ```
-    이 제약은 임시적이며 제거될 예정입니다.
 
 
 === "Python"
 
     ```py
     --8<-- "examples/python/snippets/tools/function-tools/human_in_the_loop.py:call_reimbursement_tool"
-    ```
-
-=== "Java"
-
-    ```java
-    --8<-- "examples/java/snippets/src/main/java/tools/LongRunningFunctionExample.java:full_code"
     ```
 
 
@@ -333,11 +242,6 @@ Agent를 Tool로 사용하려면 AgentTool 클래스로 agent를 래핑하세요
     tools=[AgentTool(agent=agent_b)]
     ```
 
-=== "Java"
-
-    ```java
-    AgentTool.create(agent)
-    ```
 
 ### 사용자 정의
 
@@ -353,11 +257,6 @@ Agent를 Tool로 사용하려면 AgentTool 클래스로 agent를 래핑하세요
         --8<-- "examples/python/snippets/tools/function-tools/summarizer.py"
         ```
   
-    === "Java"
-
-        ```java
-        --8<-- "examples/java/snippets/src/main/java/tools/AgentToolCustomization.java:full_code"
-        ```
 
 ### 작동 방식
 

@@ -14,7 +14,8 @@
 
 ---
 
-`LlmAgent`(종종 단순히 `Agent`로 별칭됨)는 ADK의 핵심 구성 요소로, 애플리케이션의 "사고" 부분을 담당합니다. 이는 Large Language Model(LLM)의 힘을 활용하여 추론, 자연어 이해, 의사결정, 응답 생성, 도구와의 상호작용을 수행합니다.
+`LlmAgent`(종종 단순히 `Agent`로 별칭됨)는 ADK의 핵심 구성 요소로, 애플리케이션의 "사고" 부분을 담당합니다. 
+이는 Large Language Model(LLM)의 힘을 활용하여 추론, 자연어 이해, 의사결정, 응답 생성, 도구와의 상호작용을 수행합니다.
 
 미리 정의된 실행 경로를 따르는 결정론적 [Workflow Agents](workflow-agents/index.md)와 달리, `LlmAgent`의 행동은 비결정론적입니다. LLM을 사용하여 지시사항과 컨텍스트를 해석하고, 어떻게 진행할지, 어떤 도구를 사용할지(있는 경우), 또는 다른 Agent에게 제어권을 이양할지 동적으로 결정합니다.
 
@@ -24,9 +25,13 @@
 
 먼저 Agent가 *무엇인지* 그리고 *무엇을 위한 것인지*를 설정해야 합니다.
 
-* **`name` (필수):** 모든 Agent는 고유한 문자열 식별자가 필요합니다. 이 `name`은 내부 작업, 특히 Agent들이 서로를 참조하거나 작업을 위임해야 하는 multi-agent 시스템에서 중요합니다. Agent의 기능을 반영하는 설명적인 이름을 선택하세요 (예: `customer_support_router`, `billing_inquiry_agent`). `user`와 같은 예약된 이름은 피하세요.
+* **`name` (필수):** 모든 Agent는 고유한 문자열 식별자가 필요합니다. 
+이 `name`은 내부 작업, 특히 Agent들이 서로를 참조하거나 작업을 위임해야 하는 multi-agent 시스템에서 중요합니다. 
+Agent의 기능을 반영하는 설명적인 이름을 선택하세요 (예: `customer_support_router`, `billing_inquiry_agent`). `user`와 같은 예약된 이름은 피하세요.
 
-* **`description` (선택사항, Multi-Agent에 권장):** Agent의 기능에 대한 간결한 요약을 제공하세요. 이 설명은 주로 *다른* LLM Agent들이 이 Agent에게 작업을 라우팅해야 하는지 결정하는 데 사용됩니다. 동료들과 구별할 수 있을 정도로 구체적으로 만드세요 (예: "현재 청구서 문의를 처리합니다"가 아니라 단순히 "Billing agent"가 아닌).
+* **`description` (선택사항, Multi-Agent에 권장):** Agent의 기능에 대한 간결한 요약을 제공하세요. 
+이 설명은 주로 *다른* LLM Agent들이 이 Agent에게 작업을 라우팅해야 하는지 결정하는 데 사용됩니다. 
+동료들과 구별할 수 있을 정도로 구체적으로 만드세요 (예: "현재 청구서 문의를 처리합니다"가 아니라 단순히 "Billing agent"가 아닌).
 
 * **`model` (필수):** 이 Agent의 추론을 구동할 기본 LLM을 지정하세요. 이는 `"gemini-2.0-flash"`와 같은 문자열 식별자입니다. 모델 선택은 Agent의 기능, 비용, 성능에 영향을 미칩니다. 사용 가능한 옵션과 고려사항은 [Models](models.md) 페이지를 참조하세요.
 
@@ -42,23 +47,12 @@
     )
     ```
 
-=== "Java"
-
-    ```java
-    // Example: Defining the basic identity
-    LlmAgent capitalAgent =
-        LlmAgent.builder()
-            .model("gemini-2.0-flash")
-            .name("capital_agent")
-            .description("Answers user questions about the capital city of a given country.")
-            // instruction and tools will be added next
-            .build();
-    ```
-
 
 ## Agent 가이드하기: Instructions (`instruction`)
 
-`instruction` 매개변수는 `LlmAgent`의 행동을 형성하는 데 가장 중요한 요소입니다. 이는 Agent에게 다음을 알려주는 문자열(또는 문자열을 반환하는 함수)입니다:
+`instruction` 매개변수는 `LlmAgent`의 행동을 형성하는 데 가장 중요한 요소입니다. 
+
+이는 Agent에게 다음을 알려주는 문자열(또는 문자열을 반환하는 함수)입니다:
 
 * 핵심 작업이나 목표
 * 성격이나 페르소나 (예: "당신은 도움이 되는 어시스턴트입니다", "당신은 재치 있는 해적입니다")
@@ -100,37 +94,17 @@
     )
     ```
 
-=== "Java"
-
-    ```java
-    // Example: Adding instructions
-    LlmAgent capitalAgent =
-        LlmAgent.builder()
-            .model("gemini-2.0-flash")
-            .name("capital_agent")
-            .description("Answers user questions about the capital city of a given country.")
-            .instruction(
-                """
-                You are an agent that provides the capital city of a country.
-                When a user asks for the capital of a country:
-                1. Identify the country name from the user's query.
-                2. Use the `get_capital_city` tool to find the capital.
-                3. Respond clearly to the user, stating the capital city.
-                Example Query: "What's the capital of {country}?"
-                Example Response: "The capital of France is Paris."
-                """)
-            // tools will be added next
-            .build();
-    ```
 
 *(참고: 시스템의 *모든* Agent에 적용되는 지시사항의 경우, [Multi-Agents](multi-agents.md) 섹션에서 자세히 설명하는 root agent에서 `global_instruction` 사용을 고려하세요.)*
 
 ## Agent 장비하기: Tools (`tools`)
 
-Tools는 `LlmAgent`에게 LLM의 내장 지식이나 추론을 넘어서는 기능을 제공합니다. Agent가 외부 세계와 상호작용하고, 계산을 수행하고, 실시간 데이터를 가져오거나, 특정 작업을 실행할 수 있게 합니다.
+Tools는 `LlmAgent`에게 LLM의 내장 지식이나 추론을 넘어서는 기능을 제공합니다. 
+Agent가 외부 세계와 상호작용하고, 계산을 수행하고, 실시간 데이터를 가져오거나, 특정 작업을 실행할 수 있게 합니다.
 
 * **`tools` (선택사항):** Agent가 사용할 수 있는 도구 목록을 제공하세요. 목록의 각 항목은 다음 중 하나일 수 있습니다:
-    * 네이티브 함수나 메서드 (`FunctionTool`로 래핑됨). Python ADK는 네이티브 함수를 자동으로 `FunctionTool`로 래핑하는 반면, Java에서는 `FunctionTool.create(...)`를 사용하여 메서드를 명시적으로 래핑해야 합니다.
+    * 네이티브 함수나 메서드 (`FunctionTool`로 래핑됨). Python ADK는 네이티브 함수를 자동으로 `FunctionTool`로 래핑하는 반면, 
+    Java에서는 `FunctionTool.create(...)`를 사용하여 메서드를 명시적으로 래핑해야 합니다.
     * `BaseTool`을 상속하는 클래스의 인스턴스.
     * 다른 Agent의 인스턴스 (`AgentTool`, Agent 간 위임 활성화 - [Multi-Agents](multi-agents.md) 참조).
 
@@ -156,38 +130,6 @@ LLM은 함수/도구 이름, 설명(docstring 또는 `description` 필드에서)
     )
     ```
 
-=== "Java"
-
-    ```java
-    
-    // Define a tool function
-    // Retrieves the capital city of a given country.
-    public static Map<String, Object> getCapitalCity(
-            @Schema(name = "country", description = "The country to get capital for")
-            String country) {
-      // Replace with actual logic (e.g., API call, database lookup)
-      Map<String, String> countryCapitals = new HashMap<>();
-      countryCapitals.put("canada", "Ottawa");
-      countryCapitals.put("france", "Paris");
-      countryCapitals.put("japan", "Tokyo");
-    
-      String result =
-              countryCapitals.getOrDefault(
-                      country.toLowerCase(), "Sorry, I couldn't find the capital for " + country + ".");
-      return Map.of("result", result); // Tools must return a Map
-    }
-    
-    // Add the tool to the agent
-    FunctionTool capitalTool = FunctionTool.create(experiment.getClass(), "getCapitalCity");
-    LlmAgent capitalAgent =
-        LlmAgent.builder()
-            .model("gemini-2.0-flash")
-            .name("capital_agent")
-            .description("Answers user questions about the capital city of a given country.")
-            .instruction("You are an agent that provides the capital city of a country... (previous instruction text)")
-            .tools(capitalTool) // Provide the function wrapped as a FunctionTool
-            .build();
-    ```
 
 Tools에 대한 자세한 내용은 [Tools](../tools/index.md) 섹션을 참조하세요.
 
@@ -221,20 +163,6 @@ Tools에 대한 자세한 내용은 [Tools](../tools/index.md) 섹션을 참조�
     )
     ```
 
-=== "Java"
-
-    ```java
-    import com.google.genai.types.GenerateContentConfig;
-
-    LlmAgent agent =
-        LlmAgent.builder()
-            // ... other params
-            .generateContentConfig(GenerateContentConfig.builder()
-                .temperature(0.2F) // More deterministic output
-                .maxOutputTokens(250)
-                .build())
-            .build();
-    ```
 
 ### 데이터 구조화 (`input_schema`, `output_schema`, `output_key`)
 
@@ -246,7 +174,6 @@ Tools에 대한 자세한 내용은 [Tools](../tools/index.md) 섹션을 참조�
 
 * **`output_key` (선택사항):** 문자열 키를 제공하세요. 설정된 경우, Agent의 *최종* 응답의 텍스트 내용이 이 키 아래의 세션 state 딕셔너리에 자동으로 저장됩니다. 이는 Agent 간 또는 워크플로우의 단계 간에 결과를 전달하는 데 유용합니다.
     * Python에서는 다음과 같이 보일 수 있습니다: `session.state[output_key] = agent_response_text`
-    * Java에서는: `session.state().put(outputKey, agentResponseText)`
 
 === "Python"
 
@@ -267,34 +194,6 @@ Tools에 대한 자세한 내용은 [Tools](../tools/index.md) 섹션을 참조�
     )
     ```
 
-=== "Java"
-
-     The input and output schema is a `google.genai.types.Schema` object.
-
-    ```java
-    private static final Schema CAPITAL_OUTPUT =
-        Schema.builder()
-            .type("OBJECT")
-            .description("Schema for capital city information.")
-            .properties(
-                Map.of(
-                    "capital",
-                    Schema.builder()
-                        .type("STRING")
-                        .description("The capital city of the country.")
-                        .build()))
-            .build();
-    
-    LlmAgent structuredCapitalAgent =
-        LlmAgent.builder()
-            // ... name, model, description
-            .instruction(
-                    "You are a Capital Information Agent. Given a country, respond ONLY with a JSON object containing the capital. Format: {\"capital\": \"capital_name\"}")
-            .outputSchema(capitalOutput) // Enforce JSON output
-            .outputKey("found_capital") // Store result in state.get("found_capital")
-            // Cannot use tools(getCapitalCity) effectively here
-            .build();
-    ```
 
 ### 컨텍스트 관리 (`include_contents`)
 
@@ -313,17 +212,6 @@ Agent가 이전 대화 기록을 받을지 제어합니다.
     )
     ```
 
-=== "Java"
-
-    ```java
-    import com.google.adk.agents.LlmAgent.IncludeContents;
-    
-    LlmAgent statelessAgent =
-        LlmAgent.builder()
-            // ... other params
-            .includeContents(IncludeContents.NONE)
-            .build();
-    ```
 
 ### Planner
 
@@ -333,7 +221,8 @@ Agent가 이전 대화 기록을 받을지 제어합니다.
 
 * **`BuiltInPlanner`:** 모델의 내장 계획 기능을 활용합니다 (예: Gemini의 thinking 기능). 자세한 내용과 예제는 [Gemini Thinking](https://ai.google.dev/gemini-api/docs/thinking)을 참조하세요.
 
-    여기서 `thinking_budget` 매개변수는 응답을 생성할 때 사용할 thinking 토큰 수에 대해 모델을 안내합니다. `include_thoughts` 매개변수는 모델이 응답에 원시 생각과 내부 추론 과정을 포함해야 하는지 제어합니다.
+    여기서 `thinking_budget` 매개변수는 응답을 생성할 때 사용할 thinking 토큰 수에 대해 모델을 안내합니다. 
+    `include_thoughts` 매개변수는 모델이 응답에 원시 생각과 내부 추론 과정을 포함해야 하는지 제어합니다.
 
     ```python
     from google.adk import Agent
@@ -352,7 +241,9 @@ Agent가 이전 대화 기록을 받을지 제어합니다.
     )
     ```
     
-* **`PlanReActPlanner`:** 이 planner는 모델이 출력에서 특정 구조를 따르도록 지시합니다: 먼저 계획을 생성하고, 그 다음 작업을 실행하고(도구 호출 등), 단계에 대한 추론을 제공합니다. *내장된 "thinking" 기능이 없는 모델에 특히 유용합니다*.
+* **`PlanReActPlanner`:** 이 planner는 모델이 출력에서 특정 구조를 따르도록 지시합니다: 
+먼저 계획을 생성하고, 그 다음 작업을 실행하고(도구 호출 등), 단계에 대한 추론을 제공합니다. 
+*내장된 "thinking" 기능이 없는 모델에 특히 유용합니다*.
 
     ```python
     from google.adk import Agent

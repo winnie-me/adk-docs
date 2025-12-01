@@ -23,7 +23,9 @@
 
 * 웹페이지를 요약할 수 있는 Agent를 구축하고 싶고, 두 가지 도구를 사용합니다: `Get Page Contents`와 `Summarize Page`. Agent가 `Summarize Page`를 호출하기 전에 항상 `Get Page Contents`를 호출해야 하므로(아무것도 없이는 요약할 수 없습니다!), `SequentialAgent`를 사용하여 Agent를 구축해야 합니다.
 
-다른 [workflow agents](index.md)와 마찬가지로, `SequentialAgent`는 LLM에 의해 구동되지 않으며, 따라서 실행 방식이 결정론적입니다. 그렇다고 해서 workflow agents는 실행(즉, 순차적으로)에만 관심이 있고 내부 로직에는 관심이 없습니다. workflow agent의 도구나 하위 Agent들은 LLM을 활용할 수도 있고 그렇지 않을 수도 있습니다.
+다른 [workflow agents](index.md)와 마찬가지로, `SequentialAgent`는 LLM에 의해 구동되지 않으며, 따라서 실행 방식이 결정론적입니다. 
+그렇다고 해서 workflow agents는 실행(즉, 순차적으로)에만 관심이 있고 내부 로직에는 관심이 없습니다. 
+workflow agent의 도구나 하위 Agent들은 LLM을 활용할 수도 있고 그렇지 않을 수도 있습니다.
 
 ### 작동 방식
 
@@ -51,7 +53,9 @@ SequentialAgent(sub_agents=[CodeWriterAgent, CodeReviewerAgent, CodeRefactorerAg
 이렇게 하면 코드가 작성되고, *그 다음* 검토되고, *마지막으로* 리팩토링되는 엄격하고 신뢰할 수 있는 순서가 보장됩니다. **각 하위 Agent의 출력은 [Output Key](../llm-agents.md#structuring-data-input_schema-output_schema-output_key)를 통해 state에 저장하여 다음 Agent로 전달됩니다**.
 
 !!! note "공유 호출 컨텍스트"
-    `SequentialAgent`는 각 하위 Agent에게 동일한 `InvocationContext`를 전달합니다. 이는 모든 Agent가 동일한 세션 상태를 공유한다는 의미이며, 임시(`temp:`) 네임스페이스를 포함하여 단일 턴 내에서 단계 간에 데이터를 쉽게 전달할 수 있습니다.
+    `SequentialAgent`는 각 하위 Agent에게 동일한 `InvocationContext`를 전달합니다. 
+    이는 모든 Agent가 동일한 세션 상태를 공유한다는 의미이며, 
+    임시(`temp:`) 네임스페이스를 포함하여 단일 턴 내에서 단계 간에 데이터를 쉽게 전달할 수 있습니다.
 
 ???+ "Code"
 

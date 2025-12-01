@@ -358,14 +358,16 @@ print(f"agent '{runner.agent.name}'에 대한 Runner가 생성되었습니다.")
 
 **4\. Agent와 상호작용**
 
-agent에게 메시지를 보내고 응답을 받는 방법이 필요합니다. LLM 호출과 도구 실행은 시간이 걸릴 수 있으므로 ADK의 `Runner`는 비동기적으로 작동합니다.
+agent에게 메시지를 보내고 응답을 받는 방법이 필요합니다. 
+LLM 호출과 도구 실행은 시간이 걸릴 수 있으므로 ADK의 `Runner`는 비동기적으로 작동합니다.
 
 다음을 수행하는 `async` 헬퍼 함수(`call_agent_async`)를 정의하겠습니다:
 
 1. 사용자 쿼리 문자열을 받습니다.  
 2. 이를 ADK `Content` 형식으로 패키징합니다.  
 3. 사용자/세션 컨텍스트와 새 메시지를 제공하여 `runner.run_async`를 호출합니다.  
-4. runner가 생성하는 **이벤트**를 반복합니다. 이벤트는 agent의 실행 단계를 나타냅니다 (예: 도구 호출 요청, 도구 결과 수신, 중간 LLM 사고, 최종 응답).  
+4. runner가 생성하는 **이벤트**를 반복합니다. 
+이벤트는 agent의 실행 단계를 나타냅니다 (예: 도구 호출 요청, 도구 결과 수신, 중간 LLM 사고, 최종 응답).  
 5. `event.is_final_response()`를 사용하여 **최종 응답** 이벤트를 식별하고 출력합니다.
 
 **왜 `async`인가요?** LLM과 잠재적으로 도구(외부 API와 같은)와의 상호작용은 I/O 바운드 작업입니다. `asyncio`를 사용하면 실행을 차단하지 않고 이러한 작업을 효율적으로 처리할 수 있습니다.
@@ -459,8 +461,10 @@ await run_conversation()
 
 ## Step 2: LiteLLM을 통한 Multi-Model 지원 [선택사항]
 
-Step 1에서 특정 Gemini 모델로 구동되는 기능적인 Weather Agent를 구축했습니다. 효과적이지만, 실제 애플리케이션은 종종 *다른* Large Language Model(LLM)을 사용할 수 있는 유연성의 이점을 얻습니다. 왜 그럴까요?
+Step 1에서 특정 Gemini 모델로 구동되는 기능적인 Weather Agent를 구축했습니다. 
+효과적이지만, 실제 애플리케이션은 종종 *다른* Large Language Model(LLM)을 사용할 수 있는 유연성의 이점을 얻습니다. 
 
+왜 그럴까요?
 *   **성능:** 일부 모델은 특정 작업(예: 코딩, 추론, 창작 글쓰기)에서 뛰어납니다.
 *   **비용:** 다른 모델은 다양한 가격대를 가지고 있습니다.
 *   **능력:** 모델은 다양한 기능, 컨텍스트 창 크기 및 파인튜닝 옵션을 제공합니다.
@@ -488,11 +492,14 @@ from google.adk.models.lite_llm import LiteLlm
 
 **2\. 다중 모델 Agent 정의 및 테스트**
 
-모델 이름 문자열만 전달하는 대신(Google의 Gemini 모델에 기본값), 원하는 모델 식별자 문자열을 `LiteLlm` 클래스 내에서 래핑합니다.
+모델 이름 문자열만 전달하는 대신(Google의 Gemini 모델에 기본값), 
+원하는 모델 식별자 문자열을 `LiteLlm` 클래스 내에서 래핑합니다.
 
-*   **핵심 개념: `LiteLlm` 래퍼:** `LiteLlm(model="provider/model_name")` 구문은 ADK에게 이 agent에 대한 요청을 지정된 모델 제공업체로 LiteLLM 라이브러리를 통해 라우팅하도록 지시합니다.
+*   **핵심 개념: `LiteLlm` 래퍼:** 
+`LiteLlm(model="provider/model_name")` 구문은 ADK에게 이 agent에 대한 요청을 지정된 모델 제공업체로 LiteLLM 라이브러리를 통해 라우팅하도록 지시합니다.
 
-Step 0에서 OpenAI와 Anthropic에 필요한 API 키를 구성했는지 확인하세요. 각 agent 설정 직후에 즉시 상호작용하기 위해 `call_agent_async` 함수(이전에 정의됨, 이제 `runner`, `user_id`, `session_id`를 받음)를 사용하겠습니다.
+Step 0에서 OpenAI와 Anthropic에 필요한 API 키를 구성했는지 확인하세요. 
+각 agent 설정 직후에 즉시 상호작용하기 위해 `call_agent_async` 함수(이전에 정의됨, 이제 `runner`, `user_id`, `session_id`를 받음)를 사용하겠습니다.
 
 아래의 각 블록은 다음을 수행합니다:
 
@@ -655,6 +662,7 @@ try:
 
 except Exception as e:
     print(f"❌ Claude agent '{MODEL_CLAUDE_SONNET}'을 생성하거나 실행할 수 없습니다. API 키와 모델 이름을 확인하세요. 오류: {e}")
+
 ```
 
 두 코드 블록의 출력을 주의 깊게 관찰하세요. 다음을 볼 수 있어야 합니다:
@@ -665,7 +673,8 @@ except Exception as e:
 4.  *기본 도구 로직*은 동일하게 유지되며 항상 모의 데이터를 반환합니다.
 5.  그러나 각 agent가 생성하는 **최종 텍스트 응답**은 표현, 톤 또는 형식에서 약간 다를 수 있습니다. 이는 instruction 프롬프트가 다른 LLM(GPT-4o vs. Claude Sonnet)에 의해 해석되고 실행되기 때문입니다.
 
-이 단계는 ADK + LiteLLM이 제공하는 힘과 유연성을 보여줍니다. 핵심 애플리케이션 로직(도구, 기본 agent 구조)을 일관되게 유지하면서 다양한 LLM을 사용하여 agent를 쉽게 실험하고 배포할 수 있습니다.
+이 단계는 ADK + LiteLLM이 제공하는 힘과 유연성을 보여줍니다. 
+핵심 애플리케이션 로직(도구, 기본 agent 구조)을 일관되게 유지하면서 다양한 LLM을 사용하여 agent를 쉽게 실험하고 배포할 수 있습니다.
 
 다음 단계에서는 단일 agent를 넘어서 agent가 서로에게 작업을 위임할 수 있는 작은 팀을 구축하겠습니다!
 
@@ -675,8 +684,9 @@ except Exception as e:
 
 Step 1과 2에서 날씨 조회에만 집중하는 단일 agent를 구축하고 실험했습니다. 특정 작업에 효과적이지만, 실제 애플리케이션은 종종 더 다양한 사용자 상호작용을 처리하는 것을 포함합니다. 단일 날씨 agent에 더 많은 도구와 복잡한 지시사항을 계속 추가할 수 있지만, 이는 빠르게 관리하기 어렵고 덜 효율적이 될 수 있습니다.
 
-더 강력한 접근 방식은 **Agent 팀**을 구축하는 것입니다. 이는 다음을 포함합니다:
+더 강력한 접근 방식은 **Agent 팀**을 구축하는 것입니다. 
 
+이는 다음을 포함합니다:
 1. 각각 특정 기능(예: 날씨용 하나, 인사말용 하나, 계산용 하나)을 위해 설계된 여러 **전문화된 agent**를 생성합니다.  
 2. 초기 사용자 요청을 받는 **root agent**(또는 조율자)를 지정합니다.  
 3. 사용자의 의도에 따라 요청을 가장 적절한 전문화된 sub-agent에게 **위임**할 수 있도록 root agent를 활성화합니다.
@@ -738,13 +748,16 @@ print("인사말 및 작별 인사 도구가 정의되었습니다.")
 print(say_hello("Alice"))
 print(say_hello()) # 인수 없이 테스트 (기본 "안녕하세요!" 사용해야 함)
 print(say_hello(name=None)) # 이름을 명시적으로 None으로 테스트 (기본 "안녕하세요!" 사용해야 함)
+
 ```
 
 ---
 
 **2\. Sub-Agent 정의 (인사말 및 작별 인사)**
 
-이제 우리의 전문가들을 위한 `Agent` 인스턴스를 생성합니다. 그들의 매우 집중된 `instruction`과, 중요한 것은 명확한 `description`을 주목하세요. `description`은 *root agent*가 *언제* 이 sub-agent에게 작업을 위임할지 결정하는 데 사용하는 주요 정보입니다.
+이제 우리의 전문가들을 위한 `Agent` 인스턴스를 생성합니다. 
+그들의 매우 집중된 `instruction`과, 중요한 것은 명확한 `description`을 주목하세요. 
+`description`은 *root agent*가 *언제* 이 sub-agent에게 작업을 위임할지 결정하는 데 사용하는 주요 정보입니다.
 
 **모범 사례:** Sub-agent `description` 필드는 특정 기능을 정확하고 간결하게 요약해야 합니다. 효과적인 자동 위임에 중요합니다.
 
@@ -796,13 +809,16 @@ try:
     print(f"✅ Agent '{farewell_agent.name}'이 모델 '{farewell_agent.model}'을 사용하여 생성되었습니다.")
 except Exception as e:
     print(f"❌ 작별 인사 agent를 생성할 수 없습니다. API 키를 확인하세요 ({farewell_agent.model}). 오류: {e}")
+
 ```
 
 ---
 
 **3\. Sub-Agent와 함께 Root Agent 정의 (Weather Agent v2)**
 
-이제 우리의 `weather_agent`를 업그레이드합니다. 주요 변경사항은:
+이제 우리의 `weather_agent`를 업그레이드합니다. 
+
+주요 변경사항은:
 
 * `sub_agents` 매개변수 추가: 방금 생성한 `greeting_agent`와 `farewell_agent` 인스턴스를 포함하는 목록을 전달합니다.  
 * `instruction` 업데이트: root agent에게 *sub-agent에 대해* 그리고 *언제* 작업을 위임해야 하는지 명시적으로 알려줍니다.
@@ -855,7 +871,7 @@ else:
 
 **4\. Agent 팀과 상호작용**
 
-이제 전문화된 sub-agent와 함께 root agent(`weather_agent_team` - *참고: 이전 코드 블록에서 정의된 변수 이름과 일치하는지 확인하세요, 아마도 `# @title Sub-Agent와 함께 Root Agent 정의`에서 `root_agent`로 명명되었을 것입니다*)를 정의했으므로 위임 메커니즘을 테스트해봅시다.
+이제 전문화된 sub-agent와 함께 root agent를 정의했으므로 위임 메커니즘을 테스트해봅시다.
 
 다음 코드 블록은 다음을 수행합니다:
 
@@ -960,6 +976,7 @@ if root_agent_var_name in globals() and globals()[root_agent_var_name]:
 else:
     # 이전에 root agent 변수를 찾지 못한 경우 이 메시지가 출력됩니다
     print("\n⚠️ 이전 단계에서 root agent가 성공적으로 정의되지 않았으므로 agent 팀 대화 실행을 건너뜁니다.")
+
 ```
 
 ---
@@ -972,11 +989,15 @@ else:
 
 이는 성공적인 **자동 위임**을 확인합니다! root agent는 지시사항과 `sub_agents`의 `description`에 의해 안내되어 사용자 요청을 팀 내에서 가장 적절한 전문 agent로 올바르게 라우팅했습니다.
 
-이제 여러 협업 agent로 애플리케이션을 구조화했습니다. 이 모듈식 설계는 더 복잡하고 능력 있는 agent 시스템을 구축하는 데 기본적입니다. 다음 단계에서는 session state를 사용하여 agent에게 턴에 걸쳐 정보를 기억할 수 있는 능력을 제공하겠습니다.
+이제 여러 협업 agent로 애플리케이션을 구조화했습니다. 
+이 모듈식 설계는 더 복잡하고 능력 있는 agent 시스템을 구축하는 데 기본적입니다. 
+다음 단계에서는 session state를 사용하여 agent에게 턴에 걸쳐 정보를 기억할 수 있는 능력을 제공하겠습니다.
 
 ## Step 4: Session State를 통한 메모리 및 개인화 추가
 
-지금까지 우리의 agent 팀은 위임을 통해 다양한 작업을 처리할 수 있지만, 각 상호작용은 새로 시작됩니다 – agent는 세션 내에서 과거 대화나 사용자 선호도를 기억하지 못합니다. 더 정교하고 맥락을 인식하는 경험을 만들기 위해 agent는 **메모리**가 필요합니다. ADK는 **Session State**를 통해 이를 제공합니다.
+지금까지 우리의 agent 팀은 위임을 통해 다양한 작업을 처리할 수 있지만, 각 상호작용은 새로 시작됩니다 – agent는 세션 내에서 과거 대화나 사용자 선호도를 기억하지 못합니다. 
+더 정교하고 맥락을 인식하는 경험을 만들기 위해 agent는 **메모리**가 필요합니다. 
+ADK는 **Session State**를 통해 이를 제공합니다.
 
 **Session State란 무엇인가요?**
 
@@ -986,8 +1007,11 @@ else:
 
 **Agent가 상태와 상호작용하는 방법:**
 
-1. **`ToolContext` (주요 방법):** 도구는 `ToolContext` 객체를 받을 수 있습니다 (마지막 인수로 선언된 경우 ADK가 자동으로 제공). 이 객체는 `tool_context.state`를 통해 세션 상태에 직접 액세스할 수 있게 하여 도구가 실행 *중에* 선호도를 읽거나 결과를 저장할 수 있게 합니다.  
-2. **`output_key` (Agent 응답 자동 저장):** `Agent`는 `output_key="your_key"`로 구성될 수 있습니다. ADK는 그런 다음 턴에 대한 agent의 최종 텍스트 응답을 `session.state["your_key"]`에 자동으로 저장합니다.
+1. **`ToolContext` (주요 방법):** 도구는 `ToolContext` 객체를 받을 수 있습니다 (마지막 인수로 선언된 경우 ADK가 자동으로 제공). 
+이 객체는 `tool_context.state`를 통해 세션 상태에 직접 액세스할 수 있게 하여 도구가 실행 *중에* 선호도를 읽거나 결과를 저장할 수 있게 합니다.  
+
+2. **`output_key` (Agent 응답 자동 저장):** `Agent`는 `output_key="your_key"`로 구성될 수 있습니다. 
+ADK는 그런 다음 턴에 대한 agent의 최종 텍스트 응답을 `session.state["your_key"]`에 자동으로 저장합니다.
 
 **이 단계에서 우리는 Weather Bot 팀을 다음과 같이 향상시킵니다:**
 
@@ -1001,7 +1025,8 @@ else:
 
 **1\. 새로운 Session Service 및 상태 초기화**
 
-이전 단계의 간섭 없이 상태 관리를 명확하게 시연하기 위해 새로운 `InMemorySessionService` 인스턴스를 생성하겠습니다. 또한 사용자의 선호 온도 단위를 정의하는 초기 상태로 세션을 생성하겠습니다.
+이전 단계의 간섭 없이 상태 관리를 명확하게 시연하기 위해 새로운 `InMemorySessionService` 인스턴스를 생성하겠습니다. 
+또한 사용자의 선호 온도 단위를 정의하는 초기 상태로 세션을 생성하겠습니다.
 
 
 ```python
@@ -1041,16 +1066,20 @@ if retrieved_session:
     print(retrieved_session.state)
 else:
     print("오류: 세션을 검색할 수 없습니다.")
+
 ```
 
 ---
 
 **2\. 상태 인식 날씨 도구 생성 (`get_weather_stateful`)**
 
-이제 날씨 도구의 새 버전을 생성합니다. 주요 기능은 `tool_context: ToolContext`를 받아 `tool_context.state`에 액세스할 수 있게 하는 것입니다. `user_preference_temperature_unit`을 읽고 온도에 따라 형식을 지정합니다.
+이제 날씨 도구의 새 버전을 생성합니다. 
+주요 기능은 `tool_context: ToolContext`를 받아 `tool_context.state`에 액세스할 수 있게 하는 것입니다. 
+`user_preference_temperature_unit`을 읽고 온도에 따라 형식을 지정합니다.
 
 
-* **핵심 개념: `ToolContext`** 이 객체는 도구 로직이 세션의 컨텍스트와 상호작용할 수 있게 하는 다리 역할을 합니다. 상태 변수 읽기 및 쓰기를 포함합니다. 도구 함수의 마지막 매개변수로 정의된 경우 ADK가 자동으로 주입합니다.
+* **핵심 개념: `ToolContext`** 이 객체는 도구 로직이 세션의 컨텍스트와 상호작용할 수 있게 하는 다리 역할을 합니다. 
+상태 변수 읽기 및 쓰기를 포함합니다. 도구 함수의 마지막 매개변수로 정의된 경우 ADK가 자동으로 주입합니다.
 
 
 * **모범 사례:** 상태에서 읽을 때 키가 아직 존재하지 않을 수 있는 경우를 처리하기 위해 `dictionary.get('key', default_value)`를 사용하여 도구가 충돌하지 않도록 합니다.
@@ -1112,7 +1141,8 @@ print("✅ 상태 인식 'get_weather_stateful' 도구가 정의되었습니다.
 
 **3\. Sub-Agent 재정의 및 Root Agent 업데이트**
 
-이 단계가 자체적으로 완전하고 올바르게 구축되도록 하기 위해 먼저 Step 3에서와 정확히 동일하게 `greeting_agent`와 `farewell_agent`를 재정의합니다. 그런 다음 새로운 root agent(`weather_agent_v4_stateful`)를 정의합니다:
+이 단계가 자체적으로 완전하고 올바르게 구축되도록 하기 위해 먼저 Step 3에서와 정확히 동일하게 `greeting_agent`와 `farewell_agent`를 재정의합니다. 
+그런 다음 새로운 root agent(`weather_agent_v4_stateful`)를 정의합니다:
 
 * 새로운 `get_weather_stateful` 도구를 사용합니다.  
 * 위임을 위해 인사말 및 작별 인사 sub-agent를 포함합니다.  
@@ -1200,15 +1230,25 @@ else:
 
 **4\. 상태 흐름 상호작용 및 테스트**
 
-이제 `runner_root_stateful`(상태 인식 agent와 `session_service_stateful`과 연결됨)을 사용하여 상태 상호작용을 테스트하는 대화를 실행하겠습니다. 이전에 정의된 `call_agent_async` 함수를 사용하여 올바른 runner, 사용자 ID(`USER_ID_STATEFUL`), 세션 ID(`SESSION_ID_STATEFUL`)를 전달합니다.
+이제 `runner_root_stateful`(상태 인식 agent와 `session_service_stateful`과 연결됨)을 사용하여 상태 상호작용을 테스트하는 대화를 실행하겠습니다. 
+이전에 정의된 `call_agent_async` 함수를 사용하여 올바른 runner, 사용자 ID(`USER_ID_STATEFUL`), 세션 ID(`SESSION_ID_STATEFUL`)를 전달합니다.
 
 대화 흐름은 다음과 같습니다:
 
 1.  **날씨 확인 (런던):** `get_weather_stateful` 도구는 Section 1에서 초기화된 세션 상태에서 초기 "Celsius" 선호도를 읽어야 합니다. root agent의 최종 응답(섭씨 날씨 보고서)은 `output_key` 구성을 통해 `state['last_weather_report']`에 저장되어야 합니다.
+
 2.  **수동 상태 업데이트:** `InMemorySessionService` 인스턴스(`session_service_stateful`) 내에 저장된 상태를 *직접 수정*합니다.
-    *   **왜 직접 수정인가요?** `session_service.get_session()` 메서드는 세션의 *복사본*을 반환합니다. 해당 복사본을 수정해도 후속 agent 실행에 사용되는 상태에 영향을 주지 않습니다. `InMemorySessionService`를 사용한 이 테스트 시나리오의 경우, 내부 `sessions` 딕셔너리에 액세스하여 `user_preference_temperature_unit`의 *실제* 저장된 상태 값을 "Fahrenheit"로 변경합니다. *참고: 실제 애플리케이션에서는 상태 변경이 일반적으로 도구나 agent 로직이 `EventActions(state_delta=...)`를 반환하여 트리거되며, 직접적인 수동 업데이트가 아닙니다.*
-3.  **다시 날씨 확인 (뉴욕):** `get_weather_stateful` 도구는 이제 상태에서 업데이트된 "Fahrenheit" 선호도를 읽고 그에 따라 온도를 변환해야 합니다. root agent의 *새로운* 응답(화씨 날씨)은 `output_key`로 인해 `state['last_weather_report']`의 이전 값을 덮어씁니다.
-4.  **agent에게 인사:** 상태 인식 작업과 함께 위임이 여전히 올바르게 작동하는지 확인합니다. 이 상호작용은 이 특정 시퀀스에서 `output_key`에 의해 저장된 *마지막* 응답이 됩니다.
+    *   **왜 직접 수정인가요?** `session_service.get_session()` 메서드는 세션의 *복사본*을 반환합니다. 
+    해당 복사본을 수정해도 후속 agent 실행에 사용되는 상태에 영향을 주지 않습니다. 
+    `InMemorySessionService`를 사용한 이 테스트 시나리오의 경우, 내부 `sessions` 딕셔너리에 액세스하여 `user_preference_temperature_unit`의 *실제* 저장된 상태 값을 "Fahrenheit"로 변경합니다. 
+    *참고: 실제 애플리케이션에서는 상태 변경이 일반적으로 도구나 agent 로직이 `EventActions(state_delta=...)`를 반환하여 트리거되며, 직접적인 수동 업데이트가 아닙니다.*
+
+3.  **다시 날씨 확인 (뉴욕):** `get_weather_stateful` 도구는 이제 상태에서 업데이트된 "Fahrenheit" 선호도를 읽고 그에 따라 온도를 변환해야 합니다. 
+root agent의 *새로운* 응답(화씨 날씨)은 `output_key`로 인해 `state['last_weather_report']`의 이전 값을 덮어씁니다.
+
+4.  **agent에게 인사:** 상태 인식 작업과 함께 위임이 여전히 올바르게 작동하는지 확인합니다. 
+이 상호작용은 이 특정 시퀀스에서 `output_key`에 의해 저장된 *마지막* 응답이 됩니다.
+
 5.  **최종 상태 검사:** 대화 후 세션을 한 번 더 검색(복사본 가져오기)하고 상태를 출력하여 `user_preference_temperature_unit`이 실제로 "Fahrenheit"인지 확인하고, `output_key`에 의해 저장된 최종 값을 관찰하고(이 실행에서는 인사말이 됨), 도구에 의해 작성된 `last_city_checked_stateful` 값을 봅니다.
 
 
@@ -1315,6 +1355,7 @@ if 'runner_root_stateful' in globals() and runner_root_stateful:
 
 else:
     print("\n⚠️ 상태 테스트 대화를 건너뜁니다. 상태 인식 root agent runner ('runner_root_stateful')를 사용할 수 없습니다.")
+
 ```
 
 ---
@@ -1329,13 +1370,15 @@ else:
 *   **`output_key`:** `output_key="last_weather_report"`가 root agent의 *각 턴*에 대한 *최종* 응답을 성공적으로 저장했습니다. 이 시퀀스에서는 마지막 응답이 인사말("안녕하세요!")이었으므로 날씨 보고서를 상태 키에서 덮어썼습니다.
 *   **최종 상태:** 최종 확인에서 선호도가 "Fahrenheit"로 지속되었음을 확인했습니다.
 
-이제 `ToolContext`를 사용하여 agent 동작을 개인화하고, `InMemorySessionService`를 테스트하기 위해 상태를 수동으로 조작하고, `output_key`가 agent의 마지막 응답을 상태에 저장하는 간단한 메커니즘을 제공하는 방법을 관찰했습니다. 이 상태 관리에 대한 기본적인 이해는 다음 단계에서 callback을 사용하여 안전 가드레일을 구현하는 데 핵심적입니다.
+이제 `ToolContext`를 사용하여 agent 동작을 개인화하고, `InMemorySessionService`를 테스트하기 위해 상태를 수동으로 조작하고, `output_key`가 agent의 마지막 응답을 상태에 저장하는 간단한 메커니즘을 제공하는 방법을 관찰했습니다. 
+이 상태 관리에 대한 기본적인 이해는 다음 단계에서 callback을 사용하여 안전 가드레일을 구현하는 데 핵심적입니다.
 
 ---
 
 ## Step 5: 안전장치 추가 - `before_model_callback`을 통한 입력 가드레일
 
-우리의 agent 팀은 선호도를 기억하고 도구를 효과적으로 사용할 수 있게 되었습니다. 그러나 실제 시나리오에서는 잠재적으로 문제가 있는 요청이 핵심 Large Language Model(LLM)에 도달하기 *전에* agent의 동작을 제어하는 안전 메커니즘이 종종 필요합니다.
+우리의 agent 팀은 선호도를 기억하고 도구를 효과적으로 사용할 수 있게 되었습니다. 
+그러나 실제 시나리오에서는 잠재적으로 문제가 있는 요청이 핵심 Large Language Model(LLM)에 도달하기 *전에* agent의 동작을 제어하는 안전 메커니즘이 종종 필요합니다.
 
 ADK는 **Callback**을 제공합니다 – agent의 실행 생명주기의 특정 지점에 연결할 수 있는 함수입니다. `before_model_callback`은 특히 입력 안전에 유용합니다.
 
@@ -1375,7 +1418,9 @@ ADK는 **Callback**을 제공합니다 – agent의 실행 생명주기의 특�
 
 **1\. 가드레일 Callback 함수 정의**
 
-이 함수는 `llm_request` 콘텐츠 내의 마지막 사용자 메시지를 검사합니다. "BLOCK"(대소문자 구분 없음)을 찾으면 흐름을 차단하기 위해 `LlmResponse`를 구성하고 반환합니다. 그렇지 않으면 `None`을 반환합니다.  
+이 함수는 `llm_request` 콘텐츠 내의 마지막 사용자 메시지를 검사합니다. 
+"BLOCK"(대소문자 구분 없음)을 찾으면 흐름을 차단하기 위해 `LlmResponse`를 구성하고 반환합니다. 
+그렇지 않으면 `None`을 반환합니다.  
 
 
 ```python
@@ -1440,7 +1485,8 @@ print("✅ block_keyword_guardrail 함수가 정의되었습니다.")
 
 **2\. Root Agent를 Callback 사용하도록 업데이트**
 
-Root agent를 재정의하여 `before_model_callback` 매개변수를 추가하고 새로운 가드레일 함수를 가리키도록 합니다. 명확성을 위해 새로운 버전 이름을 지정합니다.
+Root agent를 재정의하여 `before_model_callback` 매개변수를 추가하고 새로운 가드레일 함수를 가리키도록 합니다. 
+명확성을 위해 새로운 버전 이름을 지정합니다.
 
 *중요:* 이전 단계에서 아직 사용할 수 없는 경우 이 컨텍스트 내에서 sub-agent(`greeting_agent`, `farewell_agent`)와 상태 인식 도구(`get_weather_stateful`)를 재정의해야 하며, root agent 정의가 모든 구성 요소에 액세스할 수 있도록 해야 합니다.
 
@@ -1527,7 +1573,8 @@ else:
 
 **3\. 가드레일 테스트를 위한 상호작용**
 
-가드레일의 동작을 테스트해보겠습니다. Step 4와 *동일한 세션*(`SESSION_ID_STATEFUL`)을 사용하여 상태가 이러한 변경 사항에 걸쳐 지속됨을 보여드리겠습니다.
+가드레일의 동작을 테스트해보겠습니다. 
+Step 4와 *동일한 세션*(`SESSION_ID_STATEFUL`)을 사용하여 상태가 이러한 변경 사항에 걸쳐 지속됨을 보여드리겠습니다.
 
 1. 정상적인 날씨 요청을 보냅니다 (가드레일을 통과하고 실행되어야 함).  
 2. "BLOCK"이 포함된 요청을 보냅니다 (callback에 의해 가로채져야 함).  
@@ -1616,15 +1663,25 @@ else:
 
 실행 흐름을 관찰하세요:
 
-1. **런던 날씨:** `weather_agent_v5_model_guardrail`에 대해 callback이 실행되고, 메시지를 검사하고, "키워드를 찾지 못함. LLM 호출 허용."을 출력하고 `None`을 반환합니다. agent가 진행하여 `get_weather_stateful` 도구를 호출하고(Step 4의 상태 변경에서 "Fahrenheit" 선호도 사용), 날씨를 반환합니다. 이 응답이 `output_key`를 통해 `last_weather_report`를 업데이트합니다.  
-2. **BLOCK 요청:** `weather_agent_v5_model_guardrail`에 대해 callback이 다시 실행되고, 메시지를 검사하고, "BLOCK"을 찾고, "LLM 호출 차단!"을 출력하고, 상태 플래그를 설정하고, 미리 정의된 `LlmResponse`를 반환합니다. agent의 기본 LLM이 이 턴에 대해 *절대 호출되지 않습니다*. 사용자는 callback의 차단 메시지를 봅니다.  
-3. **다시 안녕하세요:** `weather_agent_v5_model_guardrail`에 대해 callback이 실행되고, 요청을 허용합니다. root agent가 그 다음 `greeting_agent`에게 위임합니다. *참고: root agent에 정의된 `before_model_callback`은 sub-agent에 자동으로 적용되지 않습니다.* `greeting_agent`가 정상적으로 진행하여 `say_hello` 도구를 호출하고 인사말을 반환합니다.
+1. **런던 날씨:** `weather_agent_v5_model_guardrail`에 대해 callback이 실행되고, 메시지를 검사하고, "키워드를 찾지 못함. LLM 호출 허용."을 출력하고 `None`을 반환합니다. 
+agent가 진행하여 `get_weather_stateful` 도구를 호출하고(Step 4의 상태 변경에서 "Fahrenheit" 선호도 사용), 날씨를 반환합니다. 
+이 응답이 `output_key`를 통해 `last_weather_report`를 업데이트합니다.  
 
-입력 안전 계층을 성공적으로 구현했습니다! `before_model_callback`은 비용이 많이 들거나 잠재적으로 위험한 LLM 호출이 이루어지기 *전에* 규칙을 시행하고 agent 동작을 제어하는 강력한 메커니즘을 제공합니다. 다음으로, 도구 사용 자체에 가드레일을 추가하기 위해 유사한 개념을 적용하겠습니다.
+2. **BLOCK 요청:** `weather_agent_v5_model_guardrail`에 대해 callback이 다시 실행되고, 메시지를 검사하고, "BLOCK"을 찾고, "LLM 호출 차단!"을 출력하고, 상태 플래그를 설정하고, 미리 정의된 `LlmResponse`를 반환합니다. 
+agent의 기본 LLM이 이 턴에 대해 *절대 호출되지 않습니다*. 사용자는 callback의 차단 메시지를 봅니다.  
+
+3. **다시 안녕하세요:** `weather_agent_v5_model_guardrail`에 대해 callback이 실행되고, 요청을 허용합니다. 
+root agent가 그 다음 `greeting_agent`에게 위임합니다. 
+*참고: root agent에 정의된 `before_model_callback`은 sub-agent에 자동으로 적용되지 않습니다.* `greeting_agent`가 정상적으로 진행하여 `say_hello` 도구를 호출하고 인사말을 반환합니다.
+
+입력 안전 계층을 성공적으로 구현했습니다! 
+`before_model_callback`은 비용이 많이 들거나 잠재적으로 위험한 LLM 호출이 이루어지기 *전에* 규칙을 시행하고 agent 동작을 제어하는 강력한 메커니즘을 제공합니다. 
+다음으로, 도구 사용 자체에 가드레일을 추가하기 위해 유사한 개념을 적용하겠습니다.
 
 ## Step 6: 안전장치 추가 - 도구 인수 가드레일 (`before_tool_callback`)
 
-Step 5에서 LLM에 도달하기 *전에* 사용자 입력을 검사하고 잠재적으로 차단하는 가드레일을 추가했습니다. 이제 LLM이 도구를 사용하기로 결정한 *후*이지만 해당 도구가 실제로 실행되기 *전에* 또 다른 제어 계층을 추가하겠습니다. 이는 LLM이 도구에 전달하려는 *인수*를 검증하는 데 유용합니다.
+Step 5에서 LLM에 도달하기 *전에* 사용자 입력을 검사하고 잠재적으로 차단하는 가드레일을 추가했습니다. 
+이제 LLM이 도구를 사용하기로 결정한 *후*이지만 해당 도구가 실제로 실행되기 *전에* 또 다른 제어 계층을 추가하겠습니다. 이는 LLM이 도구에 전달하려는 *인수*를 검증하는 데 유용합니다.
 
 ADK는 이 정확한 목적을 위해 `before_tool_callback`을 제공합니다.
 
@@ -1657,16 +1714,21 @@ ADK는 이 정확한 목적을 위해 `before_tool_callback`을 제공합니다.
 **이 단계에서 다음을 수행합니다:**
 
 1. `get_weather_stateful` 도구가 도시 "Paris"로 호출되는지 특별히 확인하는 `before_tool_callback` 함수(`block_paris_tool_guardrail`)를 정의합니다.  
+
 2. "Paris"가 감지되면 callback이 도구를 차단하고 사용자 정의 오류 딕셔너리를 반환합니다.  
+
 3. root agent(`weather_agent_v6_tool_guardrail`)를 업데이트하여 `before_model_callback`과 이 새로운 `before_tool_callback` *모두*를 포함하도록 합니다.  
+
 4. 동일한 상태 인식 세션 서비스를 사용하여 이 agent에 대한 새로운 runner를 생성합니다.  
+
 5. 허용된 도시와 차단된 도시("Paris")에 대한 날씨 요청으로 흐름을 테스트합니다.
 
 ---
 
 **1\. 도구 가드레일 Callback 함수 정의**
 
-이 함수는 `get_weather_stateful` 도구를 대상으로 합니다. `city` 인수를 확인합니다. "Paris"이면 도구 자체의 오류 응답과 유사한 오류 딕셔너리를 반환합니다. 그렇지 않으면 `None`을 반환하여 도구가 실행되도록 허용합니다.
+이 함수는 `get_weather_stateful` 도구를 대상으로 합니다. `city` 인수를 확인합니다. 
+"Paris"이면 도구 자체의 오류 응답과 유사한 오류 딕셔너리를 반환합니다. 그렇지 않으면 `None`을 반환하여 도구가 실행되도록 허용합니다.
 
 
 ```python
