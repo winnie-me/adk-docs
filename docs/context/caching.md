@@ -1,25 +1,22 @@
-# Context caching with Gemini
+# Gemini를 사용한 Context caching
 
 <div class="language-support-tag">
   <span class="lst-supported">Supported in ADK</span><span class="lst-python">Python v1.15.0</span>
 </div>
 
-When working with agents to complete tasks, you may want to reuse extended
-instructions or large sets of data across multiple agent requests to a
-generative AI model. Resending this data for each agent request is slow,
-inefficient, and can be expensive. Using context caching features in generative
-AI models can significantly speed up responses and lower the number of tokens
-sent to the model for each request.
+## 요약
 
-The ADK Context Caching feature allows you to cache request data with generative
-AI models that support it, including Gemini 2.0 and higher models. This document
-explains how to configure and use this feature.
+ADK Context Caching 기능은 Gemini 2.0 이상 모델을 포함하여 이를 지원하는 생성형 AI 모델과 함께 요청 데이터를 캐시할 수 있게 해줍니다. 여러 agent 요청에 걸쳐 확장된 지시사항이나 대용량 데이터 세트를 재사용할 때 유용하며, 응답 속도를 크게 향상시키고 각 요청에 대해 모델로 전송되는 토큰 수를 줄일 수 있습니다. `ContextCacheConfig`를 사용하여 `min_tokens`, `ttl_seconds`, `cache_intervals` 설정을 통해 캐싱 동작을 제어할 수 있습니다.
 
-## Configure context caching
+---
 
-You configure the context caching feature at the ADK `App` object level,
-which wraps your agent. Use the `ContextCacheConfig` class to configure
-these settings, as shown in the following code sample:
+작업을 완료하기 위해 agent와 함께 작업할 때 생성형 AI 모델에 대한 여러 agent 요청에 걸쳐 확장된 지시사항이나 대용량 데이터 세트를 재사용하고 싶을 수 있습니다. 각 agent 요청에 대해 이 데이터를 다시 보내는 것은 느리고 비효율적이며 비용이 많이 들 수 있습니다. 생성형 AI 모델의 context caching 기능을 사용하면 응답 속도를 크게 향상시키고 각 요청에 대해 모델로 전송되는 토큰 수를 줄일 수 있습니다.
+
+ADK Context Caching 기능을 사용하면 Gemini 2.0 이상 모델을 포함하여 이를 지원하는 생성형 AI 모델과 함께 요청 데이터를 캐시할 수 있습니다. 이 문서에서는 이 기능을 구성하고 사용하는 방법을 설명합니다.
+
+## Context caching 구성
+
+agent를 래핑하는 ADK `App` 객체 수준에서 context caching 기능을 구성합니다. 다음 코드 샘플에 표시된 대로 `ContextCacheConfig` 클래스를 사용하여 이러한 설정을 구성합니다:
 
 ```python
 from google.adk import Agent
@@ -27,52 +24,38 @@ from google.adk.apps.app import App
 from google.adk.agents.context_cache_config import ContextCacheConfig
 
 root_agent = Agent(
-  # configure an agent using Gemini 2.0 or higher
+  # Gemini 2.0 이상을 사용하여 agent 구성
 )
 
-# Create the app with context caching configuration
+# context caching 구성으로 app 생성
 app = App(
     name='my-caching-agent-app',
     root_agent=root_agent,
     context_cache_config=ContextCacheConfig(
-        min_tokens=2048,    # Minimum tokens to trigger caching
-        ttl_seconds=600,    # Store for up to 10 minutes
-        cache_intervals=5,  # Refresh after 5 uses
+        min_tokens=2048,    # 캐싱을 트리거하는 최소 토큰 수
+        ttl_seconds=600,    # 최대 10분 동안 저장
+        cache_intervals=5,  # 5회 사용 후 새로고침
     ),
 )
 ```
 
-## Configuration settings
+## 구성 설정
 
-The `ContextCacheConfig` class has the following settings that control how
-caching works for your agent. When you configure these settings, they apply to
-all agents within your app.
+`ContextCacheConfig` 클래스에는 agent에 대한 캐싱 작동 방식을 제어하는 다음 설정이 있습니다. 이러한 설정을 구성하면 app 내의 모든 agent에 적용됩니다.
 
--   **`min_tokens`** (int): The minimum number of tokens required in a request
-    to enable caching. This setting allows you to avoid the overhead of caching
-    for very small requests where the performance benefit would be negligible.
-    Defaults to `0`.
--   **`ttl_seconds`** (int): The time-to-live (TTL) for the cache in seconds.
-    This setting determines how long the cached content is stored before it is
-    refreshed. Defaults to `1800` (30 minutes).
--   **`cache_intervals`** (int): The maximum number of times the same cached
-    content can be used before it expires. This setting allows you to
-    control how frequently the cache is updated, even if the TTL has not
-    expired. Defaults to `10`.
+- **`min_tokens`** (int): 캐싱을 활성화하기 위해 요청에 필요한 최소 토큰 수입니다. 이 설정을 사용하면 성능 향상이 미미할 수 있는 매우 작은 요청에 대한 캐싱 오버헤드를 피할 수 있습니다.
+  기본값은 `0`입니다.
+- **`ttl_seconds`** (int): 캐시의 time-to-live(TTL)를 초 단위로 설정합니다. 이 설정은 캐시된 콘텐츠가 새로고침되기 전에 저장되는 시간을 결정합니다. 기본값은 `1800`(30분)입니다.
+- **`cache_intervals`** (int): 동일한 캐시된 콘텐츠가 만료되기 전에 사용할 수 있는 최대 횟수입니다. 이 설정을 사용하면 TTL이 만료되지 않았더라도 캐시가 업데이트되는 빈도를 제어할 수 있습니다. 기본값은 `10`입니다.
 
-## Next steps
+## 다음 단계
 
-For a full implementation of how to use and test the context caching feature,
-see the following sample:
+context caching 기능을 사용하고 테스트하는 방법의 전체 구현은 다음 샘플을 참조하세요:
 
--   [`cache_analysis`](https://github.com/google/adk-python/tree/main/contributing/samples/cache_analysis):
-    A code sample that demonstrates how to analyze the performance of context
-    caching.
+- [`cache_analysis`](https://github.com/google/adk-python/tree/main/contributing/samples/cache_analysis):
+  context caching의 성능을 분석하는 방법을 보여주는 코드 샘플입니다.
 
-If your use case requires that you provide instructions that are used throughout
-a session, consider using the `static_instruction` parameter for an agent, which
-allows you to amend the system instructions for a generative model. For more
-details, see this sample code:
+사용 사례에서 세션 전체에 걸쳐 사용되는 지시사항을 제공해야 하는 경우, 생성형 모델에 대한 시스템 지시사항을 수정할 수 있는 agent의 `static_instruction` 매개변수를 사용하는 것을 고려하세요. 자세한 내용은 다음 샘플 코드를 참조하세요:
 
--   [`static_instruction`](https://github.com/google/adk-python/tree/main/contributing/samples/static_instruction):
-    An implementation of a digital pet agent using static instructions.
+- [`static_instruction`](https://github.com/google/adk-python/tree/main/contributing/samples/static_instruction):
+  static instruction을 사용하는 디지털 펫 agent의 구현입니다.

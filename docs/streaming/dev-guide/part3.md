@@ -1,36 +1,53 @@
-# Part 3: Event handling with run_live()
+# Part 3: run_live()를 사용한 Event 처리
 
-The `run_live()` method is ADK's primary entry point for streaming conversations, implementing an async generator that yields events as the conversation unfolds. This part focuses on understanding and handling these events—the core communication mechanism that enables real-time interaction between your application, users, and AI models.
+## 요약
 
-You'll learn how to process different event types (text, audio, transcriptions, tool calls), manage conversation flow with interruption and turn completion signals, serialize events for network transport, and leverage ADK's automatic tool execution. Understanding event handling is essential for building responsive streaming applications that feel natural and real-time to users.
+이 문서는 ADK의 `run_live()` 메서드를 사용한 streaming conversation에서 Event를 처리하는 방법을 다룹니다.
+주요 내용은 다음과 같습니다:
 
+- **`run_live()` 동작 방식**: async generator로 실시간 Event를 스트리밍하며, 내부 버퍼링 없이 즉시 전달합니다.
+- **Event 타입**: Text, Audio (inline_data 및 file_data), Metadata, Transcription, Tool Call, Error 등 다양한 Event 타입을 처리합니다.
+- **Event 플래그**: `partial`, `turn_complete`, `interrupted` 플래그를 사용하여 streaming UI 상태를 관리합니다.
+- **Event 직렬화**: Pydantic의 `model_dump_json()`을 사용하여 WebSocket이나 SSE로 Event를 전송합니다.
+- **자동 Tool 실행**: ADK가 tool call을 자동으로 감지하고 실행하며, 결과를 Event로 전달합니다.
+- **InvocationContext**: 실행 상태를 담는 컨테이너로, session, run_config, invocation_id 등을 포함합니다.
+- **Multi-Agent Workflows**: SequentialAgent를 사용한 순차적 워크플로우에서 Event 처리 패턴을 다룹니다.
+---
+
+`run_live()` 메서드는 ADK의 streaming conversation을 위한 주요 진입점으로, 대화가 전개됨에 따라 Event를 생성하는 async generator를 구현합니다.
+이 파트는 이러한 Event를 이해하고 처리하는 것에 중점을 둡니다.
+Event는 애플리케이션, 사용자, AI 모델 간의 실시간 상호작용을 가능하게 하는 핵심 통신 메커니즘입니다.
+다양한 Event 타입(text, audio, transcriptions, tool calls)을 처리하는 방법, interruption 및 turn completion 신호로 대화 흐름을 관리하는 방법, 네트워크 전송을 위한 Event 직렬화, 그리고 ADK의 자동 tool 실행을 활용하는 방법을 배우게 됩니다.
+Event 처리를 이해하는 것은 사용자에게 자연스럽고 실시간으로 느껴지는 반응형 streaming 애플리케이션을 구축하는 데 필수적입니다.
 !!! note "Async Context Required"
 
-    All `run_live()` code requires async context. See [Part 1: FastAPI Application Example](part1.md#fastapi-application-example) for details and production examples.
+    모든 `run_live()` 코드는 async context가 필요합니다.
+자세한 내용과 프로덕션 예제는 [Part 1: FastAPI Application Example](part1.md#fastapi-application-example)을 참조하세요.
+## run_live() 동작 방식
 
-## How run_live() Works
-
-`run_live()` is an async generator that streams conversation events in real-time. It yields events immediately as they're generated—no buffering, no polling, no callbacks. Events are streamed without internal buffering. Overall memory depends on session persistence (e.g., in-memory vs database), making it suitable for both quick exchanges and extended sessions.
-
-### Method Signature and Flow
+`run_live()`는 대화 Event를 실시간으로 스트리밍하는 async generator입니다.
+Event가 생성되는 즉시 전달됩니다—버퍼링, 폴링, 콜백이 없습니다.
+Event는 내부 버퍼링 없이 스트리밍됩니다.
+전체 메모리는 session persistence(예: in-memory vs database)에 따라 달라지며, 빠른 교환과 장기 세션 모두에 적합합니다.
+### Method Signature와 Flow
 
 **Usage:**
 
 ```python title='Source reference: <a href="https://github.com/google/adk-python/blob/main/src/google/adk/runners.py" target="_blank">runners.py</a>'
-# The method signature reveals the thoughtful design
+# 메서드 시그니처는 신중한 설계를 보여줍니다
 async def run_live(
     self,
     *,                                      # Keyword-only arguments
-    user_id: Optional[str] = None,          # User identification (required unless session provided)
-    session_id: Optional[str] = None,       # Session tracking (required unless session provided)
-    live_request_queue: LiveRequestQueue,   # The bidirectional communication channel
-    run_config: Optional[RunConfig] = None, # Streaming behavior configuration
-    session: Optional[Session] = None,      # Deprecated: use user_id and session_id instead
-) -> AsyncGenerator[Event, None]:           # Generator yielding conversation events
+    user_id: Optional[str] = None,          # User identification (session이 제공되지 않는 경우 필수)
+    session_id: Optional[str] = None,       # Session tracking (session이 제공되지 않는 경우 필수)
+    live_request_queue: LiveRequestQueue,   # 양방향 통신 채널
+    run_config: Optional[RunConfig] = None, # Streaming 동작 구성
+    session: Optional[Session] = None,      # Deprecated: user_id와 session_id를 대신 사용하세요
+) -> AsyncGenerator[Event, None]:           # 대화 Event를 생성하는 Generator
 ```
 
-As its signature tells, every streaming conversation needs identity (user_id), continuity (session_id), communication (live_request_queue), and configuration (run_config). The return type—an async generator of Events—promises real-time delivery without overwhelming system resources.
-
+시그니처가 보여주듯이, 모든 streaming conversation에는 identity(user_id), continuity(session_id), communication(live_request_queue), configuration(run_config)가 필요합니다.
+반환 타입인 Event의 async generator는 시스템 리소스를 과도하게 사용하지 않으면서 실시간 전달을 보장합니다.
 ```mermaid
 sequenceDiagram
 participant Client
@@ -52,9 +69,9 @@ loop Continuous Streaming
 end
 ```
 
-### Basic Usage Pattern
+### 기본 Usage Pattern
 
-The simplest way to consume events from `run_live()` is to iterate over the async generator with a for-loop:
+`run_live()`에서 Event를 소비하는 가장 간단한 방법은 for-loop로 async generator를 반복하는 것입니다:
 
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L182-L190" target="_blank">main.py:182-190</a>'
 async for event in runner.run_live(
@@ -70,188 +87,209 @@ async for event in runner.run_live(
 
 !!! note "Session Identifiers"
 
-    Both `user_id` and `session_id` must match the identifiers you used when creating the session via `SessionService.create_session()`. These can be any string values based on your application's needs (e.g., UUIDs, email addresses, custom tokens). See [Part 1: Get or Create Session](part1.md#get-or-create-session) for detailed guidance on session identifiers.
+    `user_id`와 `session_id` 모두 `SessionService.create_session()`을 통해 session을 생성할 때 사용한 식별자와 일치해야 합니다.
+이들은 애플리케이션의 필요에 따라 임의의 문자열 값일 수 있습니다(예: UUID, 이메일 주소, 커스텀 토큰).
+session 식별자에 대한 자세한 가이드는 [Part 1: Get or Create Session](part1.md#get-or-create-session)을 참조하세요.
+### run_live()의 Connection Lifecycle
 
-### Connection Lifecycle in run_live()
-
-The `run_live()` method manages the underlying Live API connection lifecycle automatically:
+`run_live()` 메서드는 기본 Live API connection lifecycle을 자동으로 관리합니다:
 
 **Connection States:**
 
-1. **Initialization**: Connection established when `run_live()` is called
-2. **Active Streaming**: Bidirectional communication via `LiveRequestQueue` (upstream to the model) and `run_live()` (downstream from the model)
-3. **Graceful Closure**: Connection closes when `LiveRequestQueue.close()` is called
-4. **Error Recovery**: ADK supports transparent session resumption; enable via `RunConfig.session_resumption` to handle transient failures. See [Part 4: Live API Session Resumption](part4.md#live-api-session-resumption) for details.
+1.
+**Initialization**: `run_live()`가 호출될 때 connection이 설정됩니다
+2.
+**Active Streaming**: `LiveRequestQueue`(모델로의 upstream)와 `run_live()`(모델로부터의 downstream)를 통한 양방향 통신
+3.
+**Graceful Closure**: `LiveRequestQueue.close()`가 호출되면 connection이 닫힙니다
+4.
+**Error Recovery**: ADK는 투명한 session resumption을 지원합니다.
+일시적인 실패를 처리하려면 `RunConfig.session_resumption`을 활성화하세요.
+자세한 내용은 [Part 4: Live API Session Resumption](part4.md#live-api-session-resumption)을 참조하세요.
+#### run_live()가 생성하는 것
 
-#### What run_live() Yields
-
-The `run_live()` method yields a stream of `Event` objects in real-time as the agent processes user input and generates responses. Understanding the different event types helps you build responsive UIs that handle text, audio, transcriptions, tool calls, metadata, and errors appropriately. Each event type is explained in detail in the sections below.
-
+`run_live()` 메서드는 agent가 사용자 입력을 처리하고 응답을 생성할 때 실시간으로 `Event` 객체 스트림을 생성합니다.
+다양한 Event 타입을 이해하면 text, audio, transcriptions, tool calls, metadata, error를 적절히 처리하는 반응형 UI를 구축하는 데 도움이 됩니다.
+각 Event 타입은 아래 섹션에서 자세히 설명됩니다.
 | Event Type | Description |
 |------------|-------------|
-| **[Text Events](#text-events)** | Model's text responses when using `response_modalities=["TEXT"]`; includes `partial`, `turn_complete`, and `interrupted` flags for streaming UI management |
-| **[Audio Events with Inline Data](#audio-events)** | Raw audio bytes (`inline_data`) streamed in real-time when using `response_modalities=["AUDIO"]`; ephemeral (not persisted to session) |
-| **[Audio Events with File Data](#audio-events-with-file-data)** | Audio aggregated into files and stored in artifacts; contains `file_data` references instead of raw bytes; can be persisted to session history |
-| **[Metadata Events](#metadata-events)** | Token usage information (`prompt_token_count`, `candidates_token_count`, `total_token_count`) for cost monitoring and quota tracking |
-| **[Transcription Events](#transcription-events)** | Speech-to-text for user input (`input_transcription`) and model output (`output_transcription`) when transcription is enabled in `RunConfig` |
-| **[Tool Call Events](#tool-call-events)** | Function call requests from the model; ADK handles execution automatically |
-| **[Error Events](#error-events)** | Model errors and connection issues with `error_code` and `error_message` fields |
+| **[Text Events](#text-events)** | `response_modalities=["TEXT"]`를 사용할 때 모델의 text 응답; streaming UI 관리를 위한 `partial`, `turn_complete`, `interrupted` 플래그 포함 |
+| **[Audio Events with Inline Data](#audio-events)** | `response_modalities=["AUDIO"]`를 사용할 때 실시간으로 스트리밍되는 raw audio bytes (`inline_data`); 일시적(session에 저장되지 않음) |
+| **[Audio Events with File Data](#audio-events-with-file-data)** | 파일로 집계되어 artifacts에 저장된 audio; raw bytes 대신 `file_data` 참조 포함; session history에 저장 가능 |
+| **[Metadata Events](#metadata-events)** | 비용 모니터링 및 quota 추적을 위한 token 사용 정보 (`prompt_token_count`, `candidates_token_count`, `total_token_count`) |
+| **[Transcription Events](#transcription-events)** | `RunConfig`에서 transcription이 활성화된 경우 사용자 입력(`input_transcription`) 및 모델 출력(`output_transcription`)의 Speech-to-text |
+| **[Tool Call Events](#tool-call-events)** | 모델의 function call 요청; ADK가 자동으로 실행 처리 |
+| **[Error Events](#error-events)** | `error_code` 및 `error_message` 필드가 있는 모델 오류 및 connection 문제 |
 
 !!! note "Source Reference"
 
-    See the complete event type handling implementation in [`runners.py:746-775`](https://github.com/google/adk-python/blob/main/src/google/adk/runners.py#L746-L775)
+    Event 타입 처리의 전체 구현은 [`runners.py:746-775`](https://github.com/google/adk-python/blob/main/src/google/adk/runners.py#L746-L775)를 참조하세요
 
-#### When run_live() Exits
+#### run_live() 종료 시점
 
-The `run_live()` event loop can exit under various conditions. Understanding these exit scenarios is crucial for proper resource cleanup and error handling:
+`run_live()` event loop는 다양한 조건에서 종료될 수 있습니다.
+이러한 종료 시나리오를 이해하는 것은 적절한 리소스 정리 및 오류 처리에 중요합니다:
 
 | Exit Condition | Trigger | Graceful? | Description |
 |---|---|---|---|
-| **Manual close** | `live_request_queue.close()` | ✅ Yes | User explicitly closes the queue, sending `LiveRequest(close=True)` signal |
-| **All agents complete** | Last agent in SequentialAgent calls `task_completed()` | ✅ Yes | After all sequential agents finish their tasks |
-| **Session timeout** | Live API duration limit reached | ⚠️ Connection closed | Session exceeds maximum duration (see limits below) |
-| **Early exit** | `end_invocation` flag set | ✅ Yes | Set during preprocessing or by tools/callbacks to terminate early |
-| **Empty event** | Queue closure signal | ✅ Yes | Internal signal indicating event stream has ended |
-| **Errors** | Connection errors, exceptions | ❌ No | Unhandled exceptions or connection failures |
+| **Manual close** | `live_request_queue.close()` | ✅ Yes | 사용자가 명시적으로 queue를 닫고 `LiveRequest(close=True)` 신호를 보냄 |
+| **All agents complete** | SequentialAgent의 마지막 agent가 `task_completed()` 호출 | ✅ Yes | 모든 sequential agent가 작업을 완료한 후 |
+| **Session timeout** | Live API duration limit 도달 | ⚠️ Connection closed | Session이 최대 duration을 초과함(아래 제한 참조) |
+| **Early exit** | `end_invocation` 플래그 설정 | ✅ Yes | preprocessing 중 또는 tools/callbacks에 의해 조기 종료를 위해 설정 |
+| **Empty event** | Queue closure 신호 | ✅ Yes | Event stream이 종료되었음을 나타내는 내부 신호 |
+| **Errors** | Connection 오류, 예외 | ❌ No | 처리되지 않은 예외 또는 connection 실패 |
 
 !!! warning "SequentialAgent Behavior"
 
-    When using `SequentialAgent`, the `task_completed()` function does NOT exit your application's `run_live()` loop. It only signals the end of the current agent's work, triggering a seamless transition to the next agent in the sequence. Your event loop continues receiving events from subsequent agents. The loop only exits when the **last** agent in the sequence completes.
-
+    `SequentialAgent`를 사용할 때, `task_completed()` 함수는 애플리케이션의 `run_live()` loop를 종료하지 않습니다.
+현재 agent의 작업 종료만 신호하고, 시퀀스의 다음 agent로 원활한 전환을 트리거합니다.
+Event loop는 후속 agent로부터 Event를 계속 수신합니다.
+Loop는 시퀀스의 **마지막** agent가 완료될 때만 종료됩니다.
 !!! note "Learn More"
 
-    For session resumption and connection recovery details, see [Part 4: Live API Session Resumption](part4.md#live-api-session-resumption). For multi-agent workflows, see [Best Practices for Multi-Agent Workflows](#best-practices-for-multi-agent-workflows).
+    Session resumption 및 connection recovery 세부 사항은 [Part 4: Live API Session Resumption](part4.md#live-api-session-resumption)을 참조하세요.
+Multi-agent workflows는 [Best Practices for Multi-Agent Workflows](#best-practices-for-multi-agent-workflows)를 참조하세요.
+#### ADK `Session`에 저장되는 Events
 
-#### Events Saved to ADK `Session`
-
-Not all events yielded by `run_live()` are persisted to the ADK `Session`. When `run_live()` exits, only certain events are saved to the session while others remain ephemeral. Understanding which events are saved versus which are ephemeral is crucial for applications that use session persistence, resumption, or need to review conversation history.
-
+`run_live()`가 생성하는 모든 Event가 ADK `Session`에 저장되는 것은 아닙니다.
+`run_live()`가 종료될 때, 특정 Event만 session에 저장되고 나머지는 일시적으로 유지됩니다.
+어떤 Event가 저장되고 어떤 Event가 일시적인지 이해하는 것은 session persistence, resumption을 사용하거나 대화 기록을 검토해야 하는 애플리케이션에 중요합니다.
 !!! note "Source Reference"
 
-    See session event persistence logic in [`runners.py:746-775`](https://github.com/google/adk-python/blob/main/src/google/adk/runners.py#L746-L775)
+    Session event persistence 로직은 [`runners.py:746-775`](https://github.com/google/adk-python/blob/main/src/google/adk/runners.py#L746-L775)를 참조하세요
 
-**Events Saved to the ADK `Session`:**
+**ADK `Session`에 저장되는 Events:**
 
-These events are persisted to the ADK `Session` and available in session history:
+이러한 Event는 ADK `Session`에 저장되며 session history에서 사용할 수 있습니다:
 
-- **Audio Events with File Data**: Saved to ADK `Session` only if `RunConfig.save_live_model_audio_to_session` is `True`; audio data is aggregated into files in artifacts with `file_data` references
-- **Usage Metadata Events**: Always saved to track token consumption across the ADK `Session`
-- **Non-Partial Transcription Events**: Final transcriptions are saved; partial transcriptions are not persisted
-- **Function Call and Response Events**: Always saved to maintain tool execution history
-- **Other Control Events**: Most control events (e.g., `turn_complete`, `finish_reason`) are saved
+- **Audio Events with File Data**: `RunConfig.save_live_model_audio_to_session`이 `True`인 경우에만 ADK `Session`에 저장됨; audio 데이터는 `file_data` 참조가 있는 artifacts의 파일로 집계됨
+- **Usage Metadata Events**: ADK `Session` 전체에서 token 소비를 추적하기 위해 항상 저장됨
+- **Non-Partial Transcription Events**: 최종 transcriptions는 저장됨; partial transcriptions는 저장되지 않음
+- **Function Call and Response Events**: tool 실행 기록을 유지하기 위해 항상 저장됨
+- **Other Control Events**: 대부분의 control events(예: `turn_complete`, `finish_reason`)는 저장됨
 
-**Events NOT Saved to the ADK `Session`:**
+**ADK `Session`에 저장되지 않는 Events:**
 
-These events are ephemeral and only yielded to callers during active streaming:
+이러한 Event는 일시적이며 활성 streaming 중에 호출자에게만 생성됩니다:
 
-- **Audio Events with Inline Data**: Raw audio `Blob` data in `inline_data` is never saved to the ADK `Session` (only yielded for real-time playback)
-- **Partial Transcription Events**: Only yielded for real-time display; final transcriptions are saved
+- **Audio Events with Inline Data**: `inline_data`의 raw audio `Blob` 데이터는 ADK `Session`에 절대 저장되지 않음(실시간 재생을 위해서만 생성됨)
+- **Partial Transcription Events**: 실시간 표시를 위해서만 생성됨; 최종 transcriptions는 저장됨
 
 !!! note "Audio Persistence"
 
-    To save audio conversations to the ADK `Session` for review or resumption, enable `RunConfig.save_live_blob = True`. This persists audio streams to artifacts. See [Part 4: save_live_blob](part4.md#save_live_blob) for configuration details.
+    검토 또는 resumption을 위해 audio 대화를 ADK `Session`에 저장하려면 `RunConfig.save_live_blob = True`를 활성화하세요.
+이렇게 하면 audio stream이 artifacts에 저장됩니다.
+구성 세부 사항은 [Part 4: save_live_blob](part4.md#save_live_blob)를 참조하세요.
+## Events 이해하기
 
-## Understanding Events
+Events는 ADK의 Bidi-streaming 시스템의 핵심 통신 메커니즘입니다.
+이 섹션은 Event의 전체 lifecycle을 탐구합니다—여러 pipeline 레이어를 통해 생성되는 방식부터 진정한 실시간 상호작용을 가능하게 하는 동시 처리 패턴, interruption 및 turn completion의 실용적인 처리까지.
+Event 타입(text, audio, transcriptions, tool calls), 네트워크 전송을 위한 직렬화 전략, Gemini Live API와 Vertex AI Live API 플랫폼 모두에서 streaming session을 관리하는 connection lifecycle에 대해 배우게 됩니다.
+### Event Class
 
-Events are the core communication mechanism in ADK's Bidi-streaming system. This section explores the complete lifecycle of events—from how they're generated through multiple pipeline layers, to concurrent processing patterns that enable true real-time interaction, to practical handling of interruptions and turn completion. You'll learn about event types (text, audio, transcriptions, tool calls), serialization strategies for network transport, and the connection lifecycle that manages streaming sessions across both Gemini Live API and Vertex AI Live API platforms.
-
-### The Event Class
-
-ADK's `Event` class is a Pydantic model that represents all communication in a streaming conversation. It extends `LlmResponse` and serves as the unified container for model responses, user input, transcriptions, and control signals.
-
+ADK의 `Event` class는 streaming conversation의 모든 통신을 나타내는 Pydantic model입니다.
+`LlmResponse`를 확장하며 모델 응답, 사용자 입력, transcriptions, control 신호를 위한 통합 컨테이너 역할을 합니다.
 !!! note "Source Reference"
 
-    See Event class implementation in [`event.py:30-129`](https://github.com/google/adk-python/blob/main/src/google/adk/events/event.py#L30-L129) and [`llm_response.py:28-185`](https://github.com/google/adk-python/blob/main/src/google/adk/models/llm_response.py#L28-L185)
+    Event class 구현은 [`event.py:30-129`](https://github.com/google/adk-python/blob/main/src/google/adk/events/event.py#L30-L129) 및 [`llm_response.py:28-185`](https://github.com/google/adk-python/blob/main/src/google/adk/models/llm_response.py#L28-L185)를 참조하세요
 
-#### Key Fields
+#### 주요 필드
 
-**Essential for all applications:**
+**모든 애플리케이션에 필수:**
 
-- `content`: Contains text, audio, or function calls as `Content.parts`
-- `author`: Identifies who created the event (`"user"` or agent name)
-- `partial`: Distinguishes incremental chunks from complete text
-- `turn_complete`: Signals when to enable user input again
-- `interrupted`: Indicates when to stop rendering current output
+- `content`: `Content.parts`로 text, audio, function calls 포함
+- `author`: Event를 생성한 주체 식별(`"user"` 또는 agent 이름)
+- `partial`: 증분 청크와 완전한 text를 구분
+- `turn_complete`: 사용자 입력을 다시 활성화할 시점을 신호
+- `interrupted`: 현재 출력 렌더링을 중지할 시점을 나타냄
 
-**For voice/audio applications:**
+**음성/오디오 애플리케이션용:**
 
-- `input_transcription`: User's spoken words (when enabled in `RunConfig`)
-- `output_transcription`: Model's spoken words (when enabled in `RunConfig`)
-- `content.parts[].inline_data`: Audio data for playback
+- `input_transcription`: 사용자의 음성 단어(`RunConfig`에서 활성화된 경우)
+- `output_transcription`: 모델의 음성 단어(`RunConfig`에서 활성화된 경우)
+- `content.parts[].inline_data`: 재생을 위한 audio 데이터
 
-**For tool execution:**
+**Tool 실행용:**
 
-- `content.parts[].function_call`: Model's tool invocation requests
-- `content.parts[].function_response`: Tool execution results
-- `long_running_tool_ids`: Track async tool execution
+- `content.parts[].function_call`: 모델의 tool 호출 요청
+- `content.parts[].function_response`: Tool 실행 결과
+- `long_running_tool_ids`: 비동기 tool 실행 추적
 
-**For debugging and diagnostics:**
+**디버깅 및 진단용:**
 
-- `usage_metadata`: Token counts and billing information
-- `cache_metadata`: Context cache hit/miss statistics
-- `finish_reason`: Why the model stopped generating (e.g., STOP, MAX_TOKENS, SAFETY)
-- `error_code` / `error_message`: Failure diagnostics
+- `usage_metadata`: Token 수 및 청구 정보
+- `cache_metadata`: Context cache hit/miss 통계
+- `finish_reason`: 모델이 생성을 중지한 이유(예: STOP, MAX_TOKENS, SAFETY)
+- `error_code` / `error_message`: 실패 진단
 
 !!! note "Author Semantics"
 
-    Transcription events have author `"user"`; model responses/events use the agent's name as `author` (not `"model"`). See [Event Authorship](#event-authorship) for details.
+    Transcription events는 author가 `"user"`입니다.
+모델 응답/events는 agent 이름을 `author`로 사용합니다(`"model"`이 아님).
+자세한 내용은 [Event Authorship](#event-authorship)을 참조하세요.
+#### Event Identity 이해하기
 
-#### Understanding Event Identity
+Events에는 두 가지 중요한 ID 필드가 있습니다:
 
-Events have two important ID fields:
-
-- **`event.id`**: Unique identifier for this specific event (format: UUID). Each event gets a new ID, even partial text chunks.
-- **`event.invocation_id`**: Shared identifier for all events in the current invocation (format: `"e-" + UUID`). In `run_live()`, all events from a single streaming session share the same invocation_id. (See [InvocationContext](#invocationcontext-the-execution-state-container) for more about invocations)
+- **`event.id`**: 이 특정 Event의 고유 식별자(형식: UUID).
+각 Event는 새로운 ID를 받으며, partial text 청크도 마찬가지입니다.
+- **`event.invocation_id`**: 현재 invocation의 모든 Event에 공유되는 식별자(형식: `"e-" + UUID`).
+`run_live()`에서 단일 streaming session의 모든 Event는 동일한 invocation_id를 공유합니다.
+(invocation에 대한 자세한 내용은 [InvocationContext](#invocationcontext-the-execution-state-container) 참조)
 
 **Usage:**
 
 ```python
-# All events in this streaming session will have the same invocation_id
+# 이 streaming session의 모든 Event는 동일한 invocation_id를 가집니다
 async for event in runner.run_live(...):
-    print(f"Event ID: {event.id}")              # Unique per event
-    print(f"Invocation ID: {event.invocation_id}")  # Same for all events in session
+    print(f"Event ID: {event.id}")              # Event마다 고유
+    print(f"Invocation ID: {event.invocation_id}")  # Session의 모든 Event에 동일
 ```
 
 **Use cases:**
-- **event.id**: Track individual events in logs, deduplicate events
-- **event.invocation_id**: Group events by conversation session, filter session-specific events
+- **event.id**: 로그에서 개별 Event 추적, Event 중복 제거
+- **event.invocation_id**: 대화 session별로 Event 그룹화, session별 Event 필터링
 
 ### Event Authorship
 
-In live streaming mode, the `Event.author` field follows special semantics to maintain conversation clarity:
+Live streaming 모드에서 `Event.author` 필드는 대화 명확성을 유지하기 위해 특별한 의미를 따릅니다:
 
-**Model responses**: Authored by the **agent name** (e.g., `"my_agent"`), not the literal string `"model"`
+**Model responses**: **agent 이름**(예: `"my_agent"`)으로 작성되며, 리터럴 문자열 `"model"`이 아님
 
-- This enables multi-agent scenarios where you need to track which agent generated the response
-- Example: `Event(author="customer_service_agent", content=...)`
+- 이는 어떤 agent가 응답을 생성했는지 추적해야 하는 multi-agent 시나리오를 가능하게 합니다
+- 예: `Event(author="customer_service_agent", content=...)`
 
-**User transcriptions**: Authored as `"user"` when the event contains transcribed user audio
+**User transcriptions**: Event에 transcribed 사용자 audio가 포함된 경우 `"user"`로 작성됨
 
-**How it works**:
+**작동 방식**:
 
-1. Gemini Live API returns user audio transcriptions with `content.role == 'user'`
-2. ADK's `get_author_for_event()` function checks for this role marker
-3. If `content.role == 'user'`, ADK sets `Event.author` to `"user"`
-4. Otherwise, ADK sets `Event.author` to the agent name (e.g., `"my_agent"`)
+1.
+Gemini Live API는 `content.role == 'user'`로 사용자 audio transcriptions를 반환합니다
+2.
+ADK의 `get_author_for_event()` 함수가 이 role 마커를 확인합니다
+3.
+`content.role == 'user'`인 경우, ADK는 `Event.author`를 `"user"`로 설정합니다
+4.
+그렇지 않으면 ADK는 `Event.author`를 agent 이름(예: `"my_agent"`)으로 설정합니다
 
-This transformation ensures that transcribed user input is correctly attributed to the user in your application's conversation history, even though it flows through the model's response stream.
+이 변환은 모델의 응답 stream을 통해 흐르더라도 transcribed 사용자 입력이 애플리케이션의 대화 기록에서 사용자에게 올바르게 귀속되도록 보장합니다.
+- 예: 입력 audio transcription → `Event(author="user", input_transcription=..., content.role="user")`
 
-- Example: Input audio transcription → `Event(author="user", input_transcription=..., content.role="user")`
+**중요한 이유**:
 
-**Why this matters**:
-
-- In multi-agent applications, you can filter events by agent: `events = [e for e in stream if e.author == "my_agent"]`
-- When displaying conversation history, use `event.author` to show who said what
-- Transcription events are correctly attributed to the user even though they flow through the model
+- Multi-agent 애플리케이션에서 agent별로 Event를 필터링할 수 있습니다: `events = [e for e in stream if e.author == "my_agent"]`
+- 대화 기록을 표시할 때 `event.author`를 사용하여 누가 무엇을 말했는지 표시합니다
+- Transcription events는 모델을 통해 흐르더라도 사용자에게 올바르게 귀속됩니다
 
 !!! note "Source Reference"
 
-    See author attribution logic in [`base_llm_flow.py:281-294`](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/base_llm_flow.py#L281-L294)
+    Author attribution 로직은 [`base_llm_flow.py:281-294`](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/base_llm_flow.py#L281-L294)를 참조하세요
 
 ### Event Types and Handling
 
-ADK streams distinct event types through `runner.run_live()` to support different interaction modalities: text responses for traditional chat, audio chunks for voice output, transcriptions for accessibility and logging, and tool call notifications for function execution. Each event includes metadata flags (`partial`, `turn_complete`, `interrupted`) that control UI state transitions and enable natural, human-like conversation flows. Understanding how to recognize and handle these event types is essential for building responsive streaming applications.
-
+ADK streams distinct event types through `runner.run_live()` to support different interaction modalities: text responses for traditional chat, audio chunks for voice output, transcriptions for accessibility and logging, and tool call notifications for function execution.
+Each event includes metadata flags (`partial`, `turn_complete`, `interrupted`) that control UI state transitions and enable natural, human-like conversation flows.
+Understanding how to recognize and handle these event types is essential for building responsive streaming applications.
 ### Text Events
 
 The most common event type, containing the model's text responses when you specifying `response_modalities` in `RunConfig` to `["TEXT"]` mode:
@@ -271,16 +309,16 @@ async for event in runner.run_live(...):
 
 #### Default Response Modality Behavior
 
-When `response_modalities` is not explicitly set (i.e., `None`), ADK automatically defaults to `["AUDIO"]` mode at the start of `run_live()`. This means:
+When `response_modalities` is not explicitly set (i.e., `None`), ADK automatically defaults to `["AUDIO"]` mode at the start of `run_live()`.
+This means:
 
 - **If you provide no RunConfig**: Defaults to `["AUDIO"]`
 - **If you provide RunConfig without response_modalities**: Defaults to `["AUDIO"]`
 - **If you explicitly set response_modalities**: Uses your setting (no default applied)
 
-**Why this default exists**: Some native audio models require the response modality to be explicitly set. To ensure compatibility with all models, ADK defaults to `["AUDIO"]`.
-
+**Why this default exists**: Some native audio models require the response modality to be explicitly set.
+To ensure compatibility with all models, ADK defaults to `["AUDIO"]`.
 **For text-only applications**: Always explicitly set `response_modalities=["TEXT"]` in your RunConfig to avoid receiving unexpected audio events.
-
 **Example:**
 
 ```python
@@ -302,7 +340,6 @@ These flags help you manage streaming text display and conversation flow in your
 !!! note "Learn More"
 
     For detailed guidance on using `partial` `turn_complete` and `interrupted` flags to manage conversation flow and UI state, see [Handling Text Events](#handling-text-events).
-
 ### Audio Events
 
 When `response_modalities` is configured to `["AUDIO"]` in your `RunConfig`, the model generates audio output instead of text, and you'll receive audio data in the event stream:
@@ -334,13 +371,14 @@ async for event in runner.run_live(..., run_config=run_config):
 
 !!! note "Learn More"
 
-    - **`response_modalities` controls how the model generates output**—you must choose either `["TEXT"]` for text responses or `["AUDIO"]` for audio responses per session. You cannot use both modalities simultaneously. See [Part 4: Response Modalities](part4.md#response-modalities) for configuration details.
-    - For comprehensive coverage of audio formats, sending/receiving audio, and audio processing flow, see [Part 5: How to Use Audio, Image and Video](part5.md).
-
+    - **`response_modalities` controls how the model generates output**—you must choose either `["TEXT"]` for text responses or `["AUDIO"]` for audio responses per session.
+You cannot use both modalities simultaneously.
+See [Part 4: Response Modalities](part4.md#response-modalities) for configuration details.
+- For comprehensive coverage of audio formats, sending/receiving audio, and audio processing flow, see [Part 5: How to Use Audio, Image and Video](part5.md).
 ### Audio Events with File Data
 
-When audio data is aggregated and saved as files in artifacts, ADK yields events containing `file_data` references instead of raw `inline_data`. This is useful for persisting audio to session history.
-
+When audio data is aggregated and saved as files in artifacts, ADK yields events containing `file_data` references instead of raw `inline_data`.
+This is useful for persisting audio to session history.
 !!! note "Source Reference"
 
     See audio file aggregation logic in [`runners.py:752-754`](https://github.com/google/adk-python/blob/main/src/google/adk/runners.py#L752-L754) and [`audio_cache_manager.py:192-194`](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/audio_cache_manager.py#L192-L194)
@@ -370,16 +408,16 @@ async for event in runner.run_live(
 - **Inline Data** (`part.inline_data`): Raw audio bytes streamed in real-time; ephemeral and not saved to session
 - **File Data** (`part.file_data`): Reference to audio file stored in artifacts; can be persisted to session history
 
-Both input and output audio data are aggregated into audio files and saved in the artifact service. The file reference is included in the event as `file_data`, allowing you to retrieve the audio later.
-
+Both input and output audio data are aggregated into audio files and saved in the artifact service.
+The file reference is included in the event as `file_data`, allowing you to retrieve the audio later.
 !!! note "Session Persistence"
 
-    To save audio events with file data to session history, enable `RunConfig.save_live_model_audio_to_session = True`. This allows audio conversations to be reviewed or replayed from persisted sessions.
-
+    To save audio events with file data to session history, enable `RunConfig.save_live_model_audio_to_session = True`.
+This allows audio conversations to be reviewed or replayed from persisted sessions.
 ### Metadata Events
 
-Usage metadata events contain token usage information for monitoring costs and quota consumption. The `run_live()` method yields these events separately from content events.
-
+Usage metadata events contain token usage information for monitoring costs and quota consumption.
+The `run_live()` method yields these events separately from content events.
 !!! note "Source Reference"
 
     See usage metadata structure in [`llm_response.py:105-106`](https://github.com/google/adk-python/blob/main/src/google/adk/models/llm_response.py#L105-L106)
@@ -411,8 +449,8 @@ async for event in runner.run_live(
 
 !!! note "Cost Monitoring"
 
-    Usage metadata events allow real-time cost tracking during streaming sessions. You can implement quota limits, display usage to users, or log metrics for billing and analytics.
-
+    Usage metadata events allow real-time cost tracking during streaming sessions.
+You can implement quota limits, display usage to users, or log metrics for billing and analytics.
 ### Transcription Events
 
 When transcription is enabled in `RunConfig`, you receive transcriptions as separate events:
@@ -433,11 +471,9 @@ async for event in runner.run_live(...):
 ```
 
 These enable accessibility features and conversation logging without separate transcription services.
-
 !!! note "Learn More"
 
     For details on enabling transcription in `RunConfig` and understanding transcription delivery, see [Part 5: Audio Transcription](part5.md#audio-transcription).
-
 ### Tool Call Events
 
 When the model requests tool execution:
@@ -456,14 +492,13 @@ async for event in runner.run_live(...):
 ```
 
 ADK processes tool calls automatically—you typically don't need to handle these directly unless implementing custom tool execution logic.
-
 !!! note "Learn More"
 
     For details on how ADK automatically executes tools, handles function responses, and supports long-running and streaming tools, see [Automatic Tool Execution in run_live()](#automatic-tool-execution-in-run_live).
-
 ### Error Events
 
-Production applications need robust error handling to gracefully handle model errors and connection issues. ADK surfaces errors through the `error_code` and `error_message` fields:
+Production applications need robust error handling to gracefully handle model errors and connection issues.
+ADK surfaces errors through the `error_code` and `error_message` fields:
 
 **Usage:**
 
@@ -505,15 +540,16 @@ finally:
 
 !!! note
 
-    The above example shows the basic structure for checking `error_code` and `error_message`. For production-ready error handling with user notifications, retry logic, and context logging, see the real-world scenarios below.
-
+    The above example shows the basic structure for checking `error_code` and `error_message`.
+For production-ready error handling with user notifications, retry logic, and context logging, see the real-world scenarios below.
 **When to use `break` vs `continue`:**
 
 The key decision is: *Can the model's response continue meaningfully?*
 
 **Scenario 1: Content Policy Violation (Use `break`)**
 
-You're building a customer support chatbot. A user asks an inappropriate question that triggers a SAFETY filter:
+You're building a customer support chatbot.
+A user asks an inappropriate question that triggers a SAFETY filter:
 
 **Example:**
 
@@ -527,13 +563,15 @@ if event.error_code in ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST"]:
     break  # Exit loop - model won't send more events for this turn
 ```
 
-**Why `break`?** The model has terminated its response. No more events will come for this turn. Continuing would just waste resources waiting for events that won't arrive.
-
+**Why `break`?** The model has terminated its response.
+No more events will come for this turn.
+Continuing would just waste resources waiting for events that won't arrive.
 ---
 
 **Scenario 2: Network Hiccup During Streaming (Use `continue`)**
 
-You're building a voice transcription service. Midway through transcribing, there's a brief network glitch:
+You're building a voice transcription service.
+Midway through transcribing, there's a brief network glitch:
 
 **Example:**
 
@@ -545,11 +583,13 @@ if event.error_code == "UNAVAILABLE":
     continue  # Keep listening - model may recover and continue
 ```
 
-**Why `continue`?** This is a transient error. The connection might recover, and the model may continue streaming the transcription. Breaking would prematurely end a potentially recoverable stream.
-
+**Why `continue`?** This is a transient error.
+The connection might recover, and the model may continue streaming the transcription.
+Breaking would prematurely end a potentially recoverable stream.
 !!! note "User Notifications"
 
-    For brief transient errors (lasting <1 second), don't notify the user—they won't notice the hiccup. But if the error persists or impacts the user experience (e.g., streaming pauses for >3 seconds), notify them gracefully: "Experiencing connection issues, retrying..."
+    For brief transient errors (lasting <1 second), don't notify the user—they won't notice the hiccup.
+But if the error persists or impacts the user experience (e.g., streaming pauses for >3 seconds), notify them gracefully: "Experiencing connection issues, retrying..."
 
 ---
 
@@ -570,8 +610,8 @@ if event.error_code == "MAX_TOKENS":
     break  # Model has finished - no more tokens will be generated
 ```
 
-**Why `break`?** The model has reached its output limit and stopped. Continuing won't yield more tokens.
-
+**Why `break`?** The model has reached its output limit and stopped.
+Continuing won't yield more tokens.
 ---
 
 **Scenario 4: Rate Limit with Retry Logic (Use `continue` with backoff)**
@@ -599,8 +639,9 @@ async for event in runner.run_live(...):
     retry_count = 0
 ```
 
-**Why `continue` (initially)?** Rate limits are often temporary. With exponential backoff, the stream may recover. But after multiple failures, `break` to avoid infinite waiting.
-
+**Why `continue` (initially)?** Rate limits are often temporary.
+With exponential backoff, the stream may recover.
+But after multiple failures, `break` to avoid infinite waiting.
 ---
 
 **Decision Framework:**
@@ -626,10 +667,10 @@ finally:
 ```
 
 Whether you `break` or the loop finishes naturally, `finally` ensures the connection closes properly.
-
 **Error Code Reference:**
 
-ADK error codes come from the underlying Gemini API. Here are the most common error codes you'll encounter:
+ADK error codes come from the underlying Gemini API.
+Here are the most common error codes you'll encounter:
 
 | Error Code | Category | Description | Recommended Action |
 |------------|----------|-------------|-------------------|
@@ -663,12 +704,11 @@ For complete error code listings and descriptions, refer to the official documen
 
 ## Handling Text Events
 
-Understanding the `partial`, `interrupted`, and `turn_complete` flags is essential for building responsive streaming UIs. These flags enable you to provide real-time feedback during streaming, handle user interruptions gracefully, and detect conversation boundaries for proper state management.
-
+Understanding the `partial`, `interrupted`, and `turn_complete` flags is essential for building responsive streaming UIs.
+These flags enable you to provide real-time feedback during streaming, handle user interruptions gracefully, and detect conversation boundaries for proper state management.
 ### Handling `partial`
 
 This flag helps you distinguish between incremental text chunks and complete merged text, enabling smooth streaming displays with proper final confirmation.
-
 **Usage:**
 
 ```python
@@ -692,7 +732,8 @@ async for event in runner.run_live(...):
 
 !!! note
 
-    The `partial` flag is only meaningful for text content (`event.content.parts[].text`). For other content types:
+    The `partial` flag is only meaningful for text content (`event.content.parts[].text`).
+For other content types:
 
     - **Audio events**: Each audio chunk in `inline_data` is independent (no merging occurs)
     - **Tool calls**: Function calls and responses are always complete (partial doesn't apply)
@@ -716,7 +757,9 @@ Event 4: partial=False, text="",             turn_complete=True  # Turn done
 
 !!! note
 
-    ADK internally accumulates all text from `partial=True` events. When you receive an event with `partial=False`, the text content equals the sum of all preceding `partial=True` chunks. This means:
+    ADK internally accumulates all text from `partial=True` events.
+When you receive an event with `partial=False`, the text content equals the sum of all preceding `partial=True` chunks.
+This means:
 
     - You can safely ignore all `partial=True` events and only process `partial=False` events if you don't need streaming display
     - If you do display `partial=True` events, the `partial=False` event provides the complete merged text for validation or storage
@@ -725,7 +768,6 @@ Event 4: partial=False, text="",             turn_complete=True  # Turn done
 #### Handling `interrupted` Flag
 
 This enables natural conversation flow by detecting when users interrupt the model mid-response, allowing you to stop rendering outdated content immediately.
-
 When users send new input while the model is still generating a response (common in voice conversations), you'll receive an event with `interrupted=True`:
 
 **Usage:**
@@ -761,7 +803,6 @@ Model: "The weather in San Diego is..."
 #### Handling `turn_complete` Flag
 
 This signals conversation boundaries, allowing you to update UI state (enable input controls, hide indicators) and mark proper turn boundaries in logs and analytics.
-
 When the model finishes its complete response, you'll receive an event with `turn_complete=True`:
 
 **Usage:**
@@ -830,12 +871,11 @@ async for event in runner.run_live(...):
 
 ## Serializing Events to JSON
 
-ADK `Event` objects are Pydantic models, which means they come with powerful serialization capabilities. The `model_dump_json()` method is particularly useful for streaming events over network protocols like WebSockets or Server-Sent Events (SSE).
-
+ADK `Event` objects are Pydantic models, which means they come with powerful serialization capabilities.
+The `model_dump_json()` method is particularly useful for streaming events over network protocols like WebSockets or Server-Sent Events (SSE).
 ### Using event.model_dump_json()
 
 This provides a simple one-liner to convert ADK events into JSON format that can be sent over network protocols like WebSockets or SSE.
-
 The `model_dump_json()` method serializes an `Event` object to a JSON string:
 
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L178-L191" target="_blank">main.py:178-191</a>'
@@ -874,12 +914,12 @@ async def downstream_task() -> None:
 
 !!! warning "Performance Warning"
 
-    Binary audio data in `event.content.parts[].inline_data` will be base64-encoded when serialized to JSON, significantly increasing payload size (~133% overhead). For production applications with audio, send binary data separately using WebSocket binary frames or multipart HTTP. See [Optimization for Audio Transmission](#optimization-for-audio-transmission) for details.
-
+    Binary audio data in `event.content.parts[].inline_data` will be base64-encoded when serialized to JSON, significantly increasing payload size (~133% overhead).
+For production applications with audio, send binary data separately using WebSocket binary frames or multipart HTTP.
+See [Optimization for Audio Transmission](#optimization-for-audio-transmission) for details.
 ### Serialization options
 
 This allows you to reduce payload sizes by excluding unnecessary fields, improving network performance and client processing speed.
-
 Pydantic's `model_dump_json()` supports several useful parameters:
 
 **Usage:**
@@ -905,11 +945,9 @@ event_json = event.model_dump_json(indent=2, by_alias=True)
 ```
 
 The bidi-demo uses `exclude_none=True` to minimize payload size by omitting fields with None values.
-
 ### Deserializing on the Client
 
 This shows how to parse and handle serialized events on the client side, enabling responsive UI updates based on event properties like turn completion and interruptions.
-
 On the client side (JavaScript/TypeScript), parse the JSON back to objects:
 
 ```javascript title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/static/js/app.js#L297-L576" target="_blank">app.js:297-576</a>'
@@ -990,7 +1028,8 @@ websocket.onmessage = function (event) {
 
 ### Optimization for Audio Transmission
 
-Base64-encoded binary audio in JSON significantly increases payload size. For production applications, use a single WebSocket connection with both binary frames (for audio) and text frames (for metadata):
+Base64-encoded binary audio in JSON significantly increases payload size.
+For production applications, use a single WebSocket connection with both binary frames (for audio) and text frames (for metadata):
 
 **Usage:**
 
@@ -1021,29 +1060,32 @@ async for event in runner.run_live(...):
 ```
 
 This approach reduces bandwidth by ~75% for audio-heavy streams while maintaining full event metadata.
-
 ## Automatic Tool Execution in run_live()
 
 !!! note "Source Reference"
 
     See automatic tool execution implementation in [`functions.py`](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/functions.py)
 
-One of the most powerful features of ADK's `run_live()` is **automatic tool execution**. Unlike the raw Gemini Live API, which requires you to manually handle tool calls and responses, ADK abstracts this complexity entirely.
-
+One of the most powerful features of ADK's `run_live()` is **automatic tool execution**.
+Unlike the raw Gemini Live API, which requires you to manually handle tool calls and responses, ADK abstracts this complexity entirely.
 ### The Challenge with Raw Live API
 
 When using the Gemini Live API directly (without ADK), tool use requires manual orchestration:
 
-1. **Receive** function calls from the model
-2. **Execute** the tools yourself
-3. **Format** function responses correctly
-4. **Send** responses back to the model
+1.
+**Receive** function calls from the model
+2.
+**Execute** the tools yourself
+3.
+**Format** function responses correctly
+4.
+**Send** responses back to the model
 
 This creates significant implementation overhead, especially in streaming contexts where you need to handle multiple concurrent tool calls, manage errors, and coordinate with ongoing audio/text streams.
-
 ### How ADK Simplifies Tool Use
 
-With ADK, tool execution becomes declarative. Simply define tools on your Agent:
+With ADK, tool execution becomes declarative.
+Simply define tools on your Agent:
 
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/google_search_agent/agent.py#L11-L16" target="_blank">agent.py:11-16</a>'
 import os
@@ -1084,31 +1126,38 @@ async for event in runner.run_live(...):
         print(f"Tool result: {event.get_function_responses()[0].response}")
 ```
 
-You don't need to handle the execution yourself—ADK does it automatically. You just observe the events as they flow through the conversation.
-
+You don't need to handle the execution yourself—ADK does it automatically.
+You just observe the events as they flow through the conversation.
 !!! note "Learn More"
 
-    The bidi-demo sends all events (including function calls and responses) directly to the WebSocket client without server-side filtering. This allows the client to observe tool execution in real-time through the event stream. See the downstream task in [`main.py:178-191`](https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L178-L191)
+    The bidi-demo sends all events (including function calls and responses) directly to the WebSocket client without server-side filtering.
+This allows the client to observe tool execution in real-time through the event stream.
+See the downstream task in [`main.py:178-191`](https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L178-L191)
 
 ### Long-Running and Streaming Tools
 
 ADK supports advanced tool patterns that integrate seamlessly with `run_live()`:
 
-**Long-Running Tools**: Tools that require human approval or take extended time to complete. Mark them with `is_long_running=True`. In resumable async flows, ADK can pause after long-running calls. In live flows, streaming continues; `long_running_tool_ids` indicate pending operations and clients can display appropriate UI.
-
+**Long-Running Tools**: Tools that require human approval or take extended time to complete.
+Mark them with `is_long_running=True`.
+In resumable async flows, ADK can pause after long-running calls.
+In live flows, streaming continues; `long_running_tool_ids` indicate pending operations and clients can display appropriate UI.
 **Streaming Tools**: Tools that accept an `input_stream` parameter with type `LiveRequestQueue` can send real-time updates back to the model during execution, enabling progressive responses.
-
 !!! note "How Streaming Tools Work"
 
     When you call `runner.run_live()`, ADK inspects your agent's tools at initialization (lines 828-865 in `runners.py`) to identify streaming tools by checking parameter type annotations for `LiveRequestQueue`.
+**Queue creation and lifecycle**:
 
-    **Queue creation and lifecycle**:
-
-    1. **Creation**: ADK creates an `ActiveStreamingTool` with a dedicated `LiveRequestQueue` for each streaming tool at the start of `run_live()` (before processing any events)
-    2. **Storage**: These queues are stored in `invocation_context.active_streaming_tools[tool_name]` for the duration of the invocation
-    3. **Injection**: When the model calls the tool, ADK automatically injects the tool's queue as the `input_stream` parameter (lines 238-253 in `function_tool.py`)
-    4. **Usage**: The tool can use this queue to send real-time updates back to the model during execution
-    5. **Lifecycle**: The queues persist for the entire `run_live()` invocation (one InvocationContext = one `run_live()` call) and are destroyed when `run_live()` exits
+    1.
+**Creation**: ADK creates an `ActiveStreamingTool` with a dedicated `LiveRequestQueue` for each streaming tool at the start of `run_live()` (before processing any events)
+    2.
+**Storage**: These queues are stored in `invocation_context.active_streaming_tools[tool_name]` for the duration of the invocation
+    3.
+**Injection**: When the model calls the tool, ADK automatically injects the tool's queue as the `input_stream` parameter (lines 238-253 in `function_tool.py`)
+    4.
+**Usage**: The tool can use this queue to send real-time updates back to the model during execution
+    5.
+**Lifecycle**: The queues persist for the entire `run_live()` invocation (one InvocationContext = one `run_live()` call) and are destroyed when `run_live()` exits
 
     **Queue distinction**:
 
@@ -1116,13 +1165,9 @@ ADK supports advanced tool patterns that integrate seamlessly with `run_live()`:
     - **Tool queues** (`active_streaming_tools[tool_name].stream`): Created automatically by ADK, used for tool-to-model communication during execution
 
     Both types of queues are `LiveRequestQueue` instances, but they serve different purposes in the streaming architecture.
-
-    This enables tools to provide incremental updates, progress notifications, or partial results during long-running operations.
-
-    **Code reference**: See `runners.py:828-865` (tool detection) and `function_tool.py:238-253` (parameter injection) for implementation details.
-
-    See the [Tools Guide](https://google.github.io/adk-docs/tools/) for implementation examples.
-
+This enables tools to provide incremental updates, progress notifications, or partial results during long-running operations.
+**Code reference**: See `runners.py:828-865` (tool detection) and `function_tool.py:238-253` (parameter injection) for implementation details.
+See the [Tools Guide](https://google.github.io/adk-docs/tools/) for implementation examples.
 ### Key Takeaway
 
 The difference between raw Live API tool use and ADK is stark:
@@ -1137,17 +1182,17 @@ The difference between raw Live API tool use and ADK is stark:
 | **Developer Experience** | Complex, error-prone | Declarative, simple |
 
 This automatic handling is one of the core value propositions of ADK—it transforms the complexity of Live API tool use into a simple, declarative developer experience.
-
 ## InvocationContext: The Execution State Container
 
 !!! note "Source Reference"
 
     See InvocationContext implementation in [`invocation_context.py`](https://github.com/google/adk-python/blob/main/src/google/adk/agents/invocation_context.py)
 
-While `run_live()` returns an AsyncGenerator for consuming events, internally it creates and manages an `InvocationContext`—ADK's unified state carrier that encapsulates everything needed for a complete conversation invocation. **One InvocationContext corresponds to one `run_live()` loop**—it's created when you call `run_live()` and persists for the entire streaming session.
-
-Think of it as a traveling notebook that accompanies a conversation from start to finish, collecting information, tracking progress, and providing context to every component along the way. It's ADK's runtime implementation of the Context concept, providing the execution-time state and services needed during a live conversation. For a broader overview of context in ADK, see [Context in ADK](https://google.github.io/adk-docs/context/).
-
+While `run_live()` returns an AsyncGenerator for consuming events, internally it creates and manages an `InvocationContext`—ADK's unified state carrier that encapsulates everything needed for a complete conversation invocation.
+**One InvocationContext corresponds to one `run_live()` loop**—it's created when you call `run_live()` and persists for the entire streaming session.
+Think of it as a traveling notebook that accompanies a conversation from start to finish, collecting information, tracking progress, and providing context to every component along the way.
+It's ADK's runtime implementation of the Context concept, providing the execution-time state and services needed during a live conversation.
+For a broader overview of context in ADK, see [Context in ADK](https://google.github.io/adk-docs/context/).
 ### What is an Invocation?
 
 An **invocation** represents a complete interaction cycle:
@@ -1158,7 +1203,6 @@ An **invocation** represents a complete interaction cycle:
 - Is orchestrated by `runner.run_live()` or `runner.run_async()`
 
 This is distinct from an **agent call** (execution of a single agent's logic) and a **step** (a single LLM call plus any resulting tool executions).
-
 The hierarchy looks like this:
 
 ```text
@@ -1172,15 +1216,16 @@ The hierarchy looks like this:
 
 InvocationContext serves different audiences at different levels:
 
-- **ADK's internal components** (primary users): Runner, Agent, LLMFlow, and GeminiLlmConnection all receive, read from, and write to the InvocationContext as it flows through the stack. This shared context enables seamless coordination without tight coupling.
-
-- **Application developers** (indirect beneficiaries): You don't typically create or manipulate InvocationContext directly in your application code. Instead, you benefit from the clean, simplified APIs that InvocationContext enables behind the scenes—like the elegant `async for event in runner.run_live()` pattern.
-
-- **Tool and callback developers** (direct access): When you implement custom tools or callbacks, you receive InvocationContext as a parameter. This gives you direct access to conversation state, session services, and control flags (like `end_invocation`) to implement sophisticated behaviors.
-
+- **ADK's internal components** (primary users): Runner, Agent, LLMFlow, and GeminiLlmConnection all receive, read from, and write to the InvocationContext as it flows through the stack.
+This shared context enables seamless coordination without tight coupling.
+- **Application developers** (indirect beneficiaries): You don't typically create or manipulate InvocationContext directly in your application code.
+Instead, you benefit from the clean, simplified APIs that InvocationContext enables behind the scenes—like the elegant `async for event in runner.run_live()` pattern.
+- **Tool and callback developers** (direct access): When you implement custom tools or callbacks, you receive InvocationContext as a parameter.
+This gives you direct access to conversation state, session services, and control flags (like `end_invocation`) to implement sophisticated behaviors.
 #### What InvocationContext Contains
 
-When you implement custom tools or callbacks, you receive InvocationContext as a parameter. Here's what's available to you:
+When you implement custom tools or callbacks, you receive InvocationContext as a parameter.
+Here's what's available to you:
 
 **Essential Fields for Tool/Callback Developers:**
 
@@ -1237,29 +1282,29 @@ def my_tool(context: InvocationContext, query: str):
     return result
 ```
 
-Understanding InvocationContext is essential for grasping how ADK maintains state, coordinates execution, and enables advanced features like multi-agent workflows and resumability. Even if you never touch it directly, knowing what flows through your application helps you design better agents and debug issues more effectively.
-
+Understanding InvocationContext is essential for grasping how ADK maintains state, coordinates execution, and enables advanced features like multi-agent workflows and resumability.
+Even if you never touch it directly, knowing what flows through your application helps you design better agents and debug issues more effectively.
 ## Best Practices for Multi-Agent Workflows
 
-ADK's bidirectional streaming supports three agent architectures: **single agent** (one agent handles the entire conversation), **multi-agent with sub-agents** (a coordinator agent dynamically routes to specialist agents using `transfer_to_agent`), and **sequential workflow agents** (agents execute in a fixed pipeline using `task_completed`). This section focuses on best practices for sequential workflows, where understanding agent transitions and state sharing is crucial for smooth BIDI communication.
-
+ADK's bidirectional streaming supports three agent architectures: **single agent** (one agent handles the entire conversation), **multi-agent with sub-agents** (a coordinator agent dynamically routes to specialist agents using `transfer_to_agent`), and **sequential workflow agents** (agents execute in a fixed pipeline using `task_completed`).
+This section focuses on best practices for sequential workflows, where understanding agent transitions and state sharing is crucial for smooth BIDI communication.
 !!! note "Learn More"
 
     For comprehensive coverage of multi-agent patterns, see [Workflow Agents as Orchestrators](https://google.github.io/adk-docs/agents/multi-agents/#workflow-agents-as-orchestrators) in the ADK documentation.
-
 When building multi-agent systems with ADK, understanding how agents transition and share state during live streaming is crucial for smooth BIDI communication.
-
 ### SequentialAgent with BIDI Streaming
 
-`SequentialAgent` enables workflow pipelines where agents execute one after another. Each agent completes its task before the next one begins. The challenge with live streaming is determining when an agent has finished processing continuous audio or video input.
-
+`SequentialAgent` enables workflow pipelines where agents execute one after another.
+Each agent completes its task before the next one begins.
+The challenge with live streaming is determining when an agent has finished processing continuous audio or video input.
 !!! note "Source Reference"
 
     See SequentialAgent implementation in [`sequential_agent.py:119-159`](https://github.com/google/adk-python/blob/main/src/google/adk/agents/sequential_agent.py#L119-L159)
 
 **How it works:**
 
-ADK automatically adds a `task_completed()` function to each agent in the sequence. When the model calls this function, it signals completion and triggers the transition to the next agent:
+ADK automatically adds a `task_completed()` function to each agent in the sequence.
+When the model calls this function, it signals completion and triggers the transition to the next agent:
 
 **Usage:**
 
@@ -1275,7 +1320,8 @@ def task_completed():
 
 ### Recommended Pattern: Transparent Sequential Flow
 
-The key insight is that **agent transitions happen transparently** within the same `run_live()` event stream. Your application doesn't need to manage transitions—just consume events uniformly:
+The key insight is that **agent transitions happen transparently** within the same `run_live()` event stream.
+Your application doesn't need to manage transitions—just consume events uniformly:
 
 **Usage:**
 
@@ -1358,7 +1404,8 @@ Event: author="reviewer", function_response: task_completed
 
 ### Design Principles
 
-#### 1. Single Event Loop
+#### 1.
+Single Event Loop
 
 Use one event loop for all agents in the sequence:
 
@@ -1376,7 +1423,8 @@ for agent in agents:
         ...
 ```
 
-#### 2. Persistent Queue
+#### 2.
+Persistent Queue
 
 The same `LiveRequestQueue` serves all agents:
 
@@ -1402,7 +1450,8 @@ async for event in runner.run_live(live_request_queue=queue):
     ...
 ```
 
-#### 3. Agent-Aware UI (Optional)
+#### 3.
+Agent-Aware UI (Optional)
 
 Track which agent is active for better user experience:
 
@@ -1422,7 +1471,8 @@ async for event in runner.run_live(...):
     await handle_event(event)
 ```
 
-#### 4. Transition Notifications
+#### 4.
+Transition Notifications
 
 Optionally notify users when agents hand off:
 
@@ -1485,11 +1535,13 @@ Event: author="writer", text="Based on the research..."
 | Let `task_completed` signal transitions | Don't manually manage sequential flow |
 
 The SequentialAgent design ensures smooth transitions—your application simply sees a continuous stream of events from different agents in sequence, with automatic handoffs managed by ADK.
-
 ## Summary
 
-In this part, you mastered event handling in ADK's Bidi-streaming architecture. We explored the different event types that agents generate—text responses, audio chunks, transcriptions, tool calls, and control signals—and learned how to process each event type effectively. You now understand how to handle interruptions and turn completion signals for natural conversation flow, serialize events for network transport using Pydantic's model serialization, leverage ADK's automatic tool execution to simplify agent workflows, and access InvocationContext for advanced state management scenarios. With these event handling patterns in place, you're equipped to build responsive streaming applications that provide real-time feedback to users. Next, you'll learn how to configure sophisticated streaming behaviors through RunConfig, including multimodal interactions, session resumption, and cost controls.
-
+이 파트에서 ADK의 Bidi-streaming 아키텍처에서 Event 처리를 마스터했습니다.
+Agent가 생성하는 다양한 Event 타입—text 응답, audio 청크, transcriptions, tool calls, control 신호—을 탐구하고 각 Event 타입을 효과적으로 처리하는 방법을 배웠습니다.
+이제 자연스러운 대화 흐름을 위한 interruption 및 turn completion 신호 처리, Pydantic의 model serialization을 사용한 네트워크 전송을 위한 Event 직렬화, agent workflow를 단순화하기 위한 ADK의 자동 tool 실행 활용, 고급 state management 시나리오를 위한 InvocationContext 접근 방법을 이해했습니다.
+이러한 Event 처리 패턴을 통해 사용자에게 실시간 피드백을 제공하는 반응형 streaming 애플리케이션을 구축할 준비가 되었습니다.
+다음으로 multimodal interactions, session resumption, cost controls를 포함하여 RunConfig를 통해 정교한 streaming 동작을 구성하는 방법을 배우게 됩니다.
 ---
 
 ← [Previous: Part 2 - Sending Messages with LiveRequestQueue](part2.md) | [Next: Part 4 - Understanding RunConfig](part4.md) →

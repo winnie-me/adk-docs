@@ -1,45 +1,69 @@
-# Part 1: Introduction to ADK Bidi-streaming
+---
+**파일 요약**
 
-Google's Agent Development Kit ([ADK](https://google.github.io/adk-docs/)) provides a production-ready framework for building Bidi-streaming applications with Gemini models. This guide introduces ADK's streaming architecture, which enables real-time, two-way communication between users and AI agents through multimodal channels (text, audio, video).
+이 파일은 ADK의 Bidi-streaming 아키텍처를 소개하는 가이드입니다.
+주요 내용은 다음과 같습니다:
 
-**What you'll learn**: This part covers the fundamentals of Bidi-streaming, the underlying Live API technology (Gemini Live API and Vertex AI Live API), ADK's architectural components (`LiveRequestQueue`, `Runner`, `Agent`), and a complete FastAPI implementation example. You'll understand how ADK handles session management, tool orchestration, and platform abstraction—reducing months of infrastructure development to declarative configuration.
+1.
+**Bidi-streaming 소개**: 실시간 양방향 통신을 가능하게 하는 Bidi-streaming의 개념과 특징, 다른 스트리밍 방식과의 차이점, 실제 활용 사례를 설명합니다.
+2.
+**Live API 기술**: Gemini Live API와 Vertex AI Live API의 핵심 기능, 기술 사양, 두 플랫폼 간의 차이점을 다룹니다.
+3.
+**ADK Bidi-streaming**: Live API를 직접 사용하는 것과 ADK를 사용하는 것의 차이, 플랫폼 유연성, 개발-프로덕션 워크플로우를 설명합니다.
+4.
+**아키텍처 개요**: ADK Bidi-streaming의 전체 데이터 흐름과 주요 컴포넌트(`LiveRequestQueue`, `Runner`, `Agent`)의 역할을 설명합니다.
+5.
+**애플리케이션 라이프사이클**: 4단계 라이프사이클(애플리케이션 초기화, 세션 초기화, Bidi-streaming 실행, 세션 종료)과 각 단계에서의 구현 방법을 상세히 설명합니다.
+6.
+**FastAPI 예제**: 완전한 FastAPI WebSocket 애플리케이션 예제를 제공하여 실제 구현 방법을 보여줍니다.
+이 가이드는 ADK를 사용하여 실시간 스트리밍 애플리케이션을 구축하는 데 필요한 기초 지식을 제공합니다.
+---
 
+# Part 1: ADK Bidi-streaming 소개
+
+Google의 Agent Development Kit([ADK](https://google.github.io/adk-docs/))은 Gemini 모델을 사용하여 Bidi-streaming 애플리케이션을 구축하기 위한 프로덕션 준비 프레임워크를 제공합니다.
+이 가이드는 multimodal 채널(text, audio, video)을 통해 사용자와 AI agent 간의 실시간 양방향 통신을 가능하게 하는 ADK의 스트리밍 아키텍처를 소개합니다.
+**학습 내용**: 이 파트는 Bidi-streaming의 기초, 기본 Live API 기술(Gemini Live API 및 Vertex AI Live API), ADK의 아키텍처 컴포넌트(`LiveRequestQueue`, `Runner`, `Agent`), 그리고 완전한 FastAPI 구현 예제를 다룹니다.
+ADK가 세션 관리, 도구 오케스트레이션, 플랫폼 추상화를 어떻게 처리하는지 이해하게 됩니다—인프라 개발에 수개월이 걸리는 작업을 선언적 구성으로 줄여줍니다.
 ## ADK Bidi-streaming Demo
 
-To help you understand the concepts in this guide, we provide a working demo application that showcases ADK bidirectional streaming in action. This FastAPI-based demo implements the complete streaming lifecycle with a practical, real-world architecture.
-
+이 가이드의 개념을 이해하는 데 도움이 되도록, ADK 양방향 스트리밍이 실제로 작동하는 데모 애플리케이션을 제공합니다.
+이 FastAPI 기반 데모는 실용적이고 실제 환경의 아키텍처로 완전한 스트리밍 라이프사이클을 구현합니다.
 **Demo Repository**: [adk-samples/python/agents/bidi-demo](https://github.com/google/adk-samples/tree/main/python/agents/bidi-demo)
 
 ![ADK Bidi-streaming Demo](assets/bidi-demo-screen.png)
 
-The demo features:
+데모 기능:
 
-- **WebSocket Communication**: Real-time bidirectional streaming with concurrent upstream/downstream tasks
-- **Multimodal Requests**: Text, audio, and image/video input with automatic transcription
-- **Flexible Responses**: Text or audio output based on model capabilities
-- **Interactive UI**: Web interface with event console for monitoring Live API events
-- **Google Search Integration**: Agent equipped with tool calling capabilities
+- **WebSocket Communication**: 동시 upstream/downstream 작업을 통한 실시간 양방향 스트리밍
+- **Multimodal Requests**: 자동 전사 기능이 있는 text, audio, image/video 입력
+- **Flexible Responses**: 모델 기능에 따른 text 또는 audio 출력
+- **Interactive UI**: Live API 이벤트 모니터링을 위한 이벤트 콘솔이 있는 웹 인터페이스
+- **Google Search Integration**: 도구 호출 기능이 있는 Agent
 
-**We strongly recommend installing and running this demo** before diving into the guide. Hands-on experimentation will help you understand the concepts more deeply, and the demo code serves as a practical reference throughout all parts of this guide.
+**가이드를 시작하기 전에 이 데모를 설치하고 실행하는 것을 강력히 권장합니다**.
+실습을 통해 개념을 더 깊이 이해할 수 있으며, 데모 코드는 이 가이드의 모든 파트에서 실용적인 참고 자료로 사용됩니다.
+설치 지침 및 사용 세부사항은 [demo README](https://github.com/google/adk-samples/tree/main/python/agents/bidi-demo)를 참조하세요.
+## 1.1 Bidi-streaming이란 무엇인가?
 
-For installation instructions and usage details, see the [demo README](https://github.com/google/adk-samples/tree/main/python/agents/bidi-demo).
+Bidi-streaming(Bidirectional streaming)은 전통적인 AI 상호작용에서 근본적인 변화를 나타냅니다.
+경직된 "ask-and-wait" 패턴 대신, 인간과 AI가 동시에 말하고, 듣고, 응답할 수 있는 **실시간 양방향 통신**을 가능하게 합니다.
+이를 통해 즉각적인 응답과 진행 중인 상호작용을 중단할 수 있는 혁신적인 기능을 갖춘 자연스럽고 인간과 같은 대화를 만들 수 있습니다.
+이메일을 보내는 것과 전화 통화를 하는 것의 차이를 생각해보세요.
+전통적인 AI 상호작용은 이메일과 같습니다—완전한 메시지를 보내고, 완전한 응답을 기다린 다음, 또 다른 완전한 메시지를 보냅니다.
+Bidi-streaming은 전화 통화와 같습니다—유연하고 자연스러우며, 중단하고, 명확히 하고, 실시간으로 응답할 수 있는 능력이 있습니다.
+### 주요 특징
 
-## 1.1 What is Bidi-streaming?
+이러한 특징들이 Bidi-streaming을 전통적인 AI 상호작용과 구별하며, 매력적인 사용자 경험을 만드는 데 독특하게 강력하게 만듭니다:
 
-Bidi-streaming (Bidirectional streaming) represents a fundamental shift from traditional AI interactions. Instead of the rigid "ask-and-wait" pattern, it enables **real-time, two-way communication** where both human and AI can speak, listen, and respond simultaneously. This creates natural, human-like conversations with immediate responses and the revolutionary ability to interrupt ongoing interactions.
-
-Think of the difference between sending emails and having a phone conversation. Traditional AI interactions are like emails—you send a complete message, wait for a complete response, then send another complete message. Bidi-streaming is like a phone conversation—fluid, natural, with the ability to interrupt, clarify, and respond in real-time.
-
-### Key Characteristics
-
-These characteristics distinguish Bidi-streaming from traditional AI interactions and make it uniquely powerful for creating engaging user experiences:
-
-- **Two-way Communication**: Continuous data exchange without waiting for complete responses. Users can interrupt the AI mid-response with new input, creating a natural conversational flow. The AI responds after detecting the user has finished speaking (via automatic voice activity detection or explicit activity signals).
-
-- **Responsive Interruption**: Perhaps the most important feature for the natural user experience—users can interrupt the agent mid-response with new input, just like in human conversation. If an AI is explaining quantum physics and you suddenly ask "wait, what's an electron?", the AI stops immediately and addresses your question.
-
-- **Best for Multimodal**: Bidi-streaming excels at multimodal interactions because it can process different input types simultaneously through a single connection. Users can speak while showing documents, type follow-up questions during voice calls, or seamlessly switch between communication modes without losing context. This unified approach eliminates the complexity of managing separate channels for each modality.
-
+- **양방향 통신**: 완전한 응답을 기다리지 않고 지속적인 데이터 교환.
+사용자는 새로운 입력으로 AI 응답 중간에 중단할 수 있어 자연스러운 대화 흐름을 만듭니다.
+AI는 사용자가 말을 마쳤는지 감지한 후 응답합니다(자동 voice activity detection 또는 명시적 activity 신호를 통해).
+- **반응형 중단**: 자연스러운 사용자 경험을 위한 아마도 가장 중요한 기능—사용자는 인간 대화에서와 같이 새로운 입력으로 agent 응답 중간에 중단할 수 있습니다.
+AI가 양자 물리학을 설명하고 있는데 갑자기 "잠깐, 전자가 뭐야?"라고 물으면, AI는 즉시 멈추고 질문에 답합니다.
+- **Multimodal에 최적**: Bidi-streaming은 단일 연결을 통해 다른 입력 유형을 동시에 처리할 수 있기 때문에 multimodal 상호작용에서 뛰어납니다.
+사용자는 문서를 보여주면서 말하거나, 음성 통화 중 후속 질문을 입력하거나, 컨텍스트를 잃지 않고 통신 모드 간에 원활하게 전환할 수 있습니다.
+이 통합 접근 방식은 각 modality에 대한 별도 채널을 관리하는 복잡성을 제거합니다.
 ```mermaid
 sequenceDiagram
     participant Client as User
@@ -54,26 +78,30 @@ sequenceDiagram
     Agent->>Client: "OK, how can I help?" [interrupted: true]
 ```
 
-### Difference from Other Streaming Types
+### 다른 스트리밍 유형과의 차이점
 
-Understanding how Bidi-streaming differs from other approaches is crucial for appreciating its unique value. The streaming landscape includes several distinct patterns, each serving different use cases:
+Bidi-streaming이 다른 접근 방식과 어떻게 다른지 이해하는 것은 그 고유한 가치를 인정하는 데 중요합니다.
+스트리밍 환경에는 여러 가지 고유한 패턴이 있으며, 각각 다른 사용 사례를 제공합니다:
 
 !!! note "Streaming Types Comparison"
 
-    **Bidi-streaming** differs fundamentally from other streaming approaches:
+    **Bidi-streaming**은 다른 스트리밍 접근 방식과 근본적으로 다릅니다:
 
-    - **Server-Side Streaming**: One-way data flow from server to client. Like watching a live video stream—you receive continuous data but can't interact with it in real-time. Useful for dashboards or live feeds, but not for conversations.
+    - **Server-Side Streaming**: 서버에서 클라이언트로의 단방향 데이터 흐름.
+라이브 비디오 스트림을 보는 것과 같습니다—연속적인 데이터를 받지만 실시간으로 상호작용할 수 없습니다.
+대시보드나 라이브 피드에는 유용하지만 대화에는 적합하지 않습니다.
+- **Token-Level Streaming**: 중단 없이 순차적인 text token 전달.
+AI가 단어별로 응답을 생성하지만, 새로운 입력을 보내기 전에 완료를 기다려야 합니다.
+누군가 실시간으로 메시지를 입력하는 것을 보는 것과 같습니다—형성되는 것을 볼 수 있지만 중단할 수 없습니다.
+- **Bidi-streaming**: 중단 지원이 있는 완전한 양방향 통신.
+양쪽이 동시에 말하고, 듣고, 응답할 수 있는 진정한 대화형 AI입니다.
+이것이 대화 중간에 중단하고, 명확히 하고, 주제를 변경할 수 있는 자연스러운 대화를 가능하게 합니다.
+### 실제 활용 사례
 
-    - **Token-Level Streaming**: Sequential text token delivery without interruption. The AI generates response word-by-word, but you must wait for completion before sending new input. Like watching someone type a message in real-time—you see it forming, but can't interrupt.
-
-    - **Bidi-streaming**: Full two-way communication with interruption support. True conversational AI where both parties can speak, listen, and respond simultaneously. This is what enables natural dialogue where you can interrupt, clarify, or change topics mid-conversation.
-
-### Real-World Applications
-
-Bidi-streaming revolutionizes agentic AI applications by enabling agents to operate with human-like responsiveness and intelligence. These applications showcase how streaming transforms static AI interactions into dynamic, agent-driven experiences that feel genuinely intelligent and proactive.
-
-In a video of the [Shopper's Concierge demo](https://www.youtube.com/watch?v=LwHPYyw7u6U), the multimodal Bidi-streaming feature significantly improve the user experience of e-commerce by enabling a faster and more intuitive shopping experience. The combination of conversational understanding and rapid, parallelized searching culminates in advanced capabilities like virtual try-on, boosting buyer confidence and reducing the friction of online shopping.
-
+Bidi-streaming은 agent가 인간과 같은 반응성과 지능으로 작동할 수 있게 함으로써 agentic AI 애플리케이션을 혁신합니다.
+이러한 애플리케이션은 스트리밍이 정적인 AI 상호작용을 진정으로 지능적이고 능동적으로 느껴지는 동적이고 agent 주도 경험으로 변환하는 방법을 보여줍니다.
+[Shopper's Concierge 데모](https://www.youtube.com/watch?v=LwHPYyw7u6U) 비디오에서 multimodal Bidi-streaming 기능은 더 빠르고 직관적인 쇼핑 경험을 가능하게 함으로써 전자상거래의 사용자 경험을 크게 개선합니다.
+대화형 이해와 빠르고 병렬화된 검색의 결합은 가상 체험과 같은 고급 기능으로 이어져 구매자 신뢰를 높이고 온라인 쇼핑의 마찰을 줄입니다.
 <div class="video-grid">
   <div class="video-item">
     <div class="video-container">
@@ -82,114 +110,119 @@ In a video of the [Shopper's Concierge demo](https://www.youtube.com/watch?v=LwH
   </div>
 </div>
 
-Also, there are many possible real-world applications for Bidi-streaming:
+또한 Bidi-streaming을 위한 많은 실제 활용 사례가 있습니다:
 
-#### Customer Service & Contact Centers
+#### 고객 서비스 및 콜센터
 
-This is the most direct application. The technology can create sophisticated virtual agents that go far beyond traditional chatbots.
+이것이 가장 직접적인 활용 사례입니다.
+이 기술은 전통적인 챗봇을 훨씬 뛰어넘는 정교한 가상 agent를 만들 수 있습니다.
+- 사용 사례: 고객이 결함 제품에 대해 소매 회사의 지원 라인에 전화를 겁니다.
+- Multimodality (video): 고객이 "제 커피 머신이 바닥에서 새고 있어요, 보여드릴게요"라고 말할 수 있습니다.
+그런 다음 전화기의 카메라를 사용하여 문제의 라이브 비디오를 스트리밍할 수 있습니다.
+AI agent는 비전 기능을 사용하여 모델과 특정 고장 지점을 식별할 수 있습니다.
+- Live Interaction & Interruption: agent가 "좋아요, Model X 커피 머신에 대한 반품을 처리하고 있습니다"라고 말하면, 고객이 "아니요, 잠깐, Model Y Pro예요"라고 중단할 수 있고, agent는 대화를 다시 시작하지 않고도 즉시 경로를 수정할 수 있습니다.
+#### 전자상거래 및 개인화된 쇼핑
 
-- Use case: A customer calls a retail company's support line about a defective product.
-- Multimodality (video): The customer can say, "My coffee machine is leaking from the bottom, let me show you." They can then use their phone's camera to stream live video of the issue. The AI agent can use its vision capabilities to identify the model and the specific point of failure.
-- Live Interaction & Interruption: If the agent says, "Okay, I'm processing a return for your Model X coffee maker," the customer can interrupt with, "No, wait, it's the Model Y Pro," and the agent can immediately correct its course without restarting the conversation.
+agent는 라이브이고 대화형인 개인 쇼핑 어시스턴트 역할을 하여 온라인 소매 경험을 향상시킬 수 있습니다.
+- 사용 사례: 사용자가 패션 웹사이트를 탐색하고 스타일링 조언을 원합니다.
+- Multimodality (Voice & Image): 사용자가 웹캠에 옷을 들고 "이 바지와 잘 어울리는 신발을 찾아줄 수 있어요?"라고 물을 수 있습니다.
+agent는 바지의 색상과 스타일을 분석합니다.
+- Live Interaction: 대화는 유연한 주고받기가 될 수 있습니다: "좀 더 캐주얼한 것을 보여줘" ...
+"좋아, 이 스니커즈는 어때?" ...
+"완벽해, 파란색 사이즈 10을 장바구니에 추가해줘"
 
-#### E-commerce & Personalized Shopping
+#### 현장 서비스 및 기술 지원
 
-The agent can act as a live, interactive personal shopper, enhancing the online retail experience.
+현장에서 작업하는 기술자는 핸즈프리 음성 활성화 어시스턴트를 사용하여 실시간 도움을 받을 수 있습니다.
+- 사용 사례: HVAC 기술자가 복잡한 상업용 공조 장치를 진단하려고 현장에 있습니다.
+- Multimodality (Video & Voice): 스마트 안경을 착용하거나 전화를 사용하는 기술자는 AI agent에게 자신의 시점을 스트리밍할 수 있습니다.
+"이 압축기에서 이상한 소리가 들려요.
+이것을 식별하고 이 모델의 진단 플로우차트를 가져올 수 있어요?"라고 물을 수 있습니다.
+- Live Interaction: agent는 기술자를 단계별로 안내할 수 있고, 기술자는 도구에서 손을 떼지 않고도 명확한 질문을 하거나 언제든지 중단할 수 있습니다.
+#### 의료 및 원격 의료
 
-- Use Case: A user is browsing a fashion website and wants styling advice.
-- Multimodality (Voice & Image): The user can hold up a piece of clothing to their webcam and ask, "Can you find me a pair of shoes that would go well with these pants?" The agent analyzes the color and style of the pants.
-- Live Interaction: The conversation can be a fluid back-and-forth: "Show me something more casual." ... "Okay, how about these sneakers?" ... "Perfect, add the blue ones in size 10 to my cart."
+agent는 환자 접수, 분류 및 기본 상담을 위한 첫 접점 역할을 할 수 있습니다.
+- 사용 사례: 환자가 피부 질환에 대한 예비 상담을 위해 제공자의 앱을 사용합니다.
+- Multimodality (Video/Image): 환자는 발진의 라이브 비디오 또는 고해상도 이미지를 안전하게 공유할 수 있습니다.
+AI는 예비 분석을 수행하고 명확한 질문을 할 수 있습니다.
+#### 금융 서비스 및 자산 관리
 
-#### Field Service & Technical Assistance
+agent는 고객에게 안전하고 대화형이며 데이터가 풍부한 방식으로 재무를 관리할 수 있는 방법을 제공할 수 있습니다.
+- 사용 사례: 고객이 투자 포트폴리오를 검토하고 시장 동향에 대해 논의하고 싶어합니다.
+- Multimodality (Screen Sharing): agent는 화면을 공유하여 차트, 그래프 및 포트폴리오 성과 데이터를 표시할 수 있습니다.
+고객은 또한 화면을 공유하여 특정 뉴스 기사를 가리키고 "이 이벤트가 내 기술 주식에 미치는 잠재적 영향은 무엇인가요?"라고 물을 수 있습니다.
+- Live Interaction: 계정 데이터에 액세스하여 고객의 현재 포트폴리오 할당을 분석합니다.
+잠재적 거래가 포트폴리오의 위험 프로필에 미치는 영향을 시뮬레이션합니다.
+## 1.2 Gemini Live API 및 Vertex AI Live API
 
-Technicians working on-site can use a hands-free, voice-activated assistant to get real-time help.
+ADK의 Bidi-streaming 기능은 두 플랫폼을 통해 사용할 수 있는 Live API 기술로 구동됩니다: **[Gemini Live API](https://ai.google.dev/gemini-api/docs/live)** (Google AI Studio를 통해) 및 **[Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api)** (Google Cloud를 통해).
+둘 다 Gemini 모델과의 실시간, 저지연 스트리밍 대화를 제공하지만 다른 개발 및 배포 요구사항을 제공합니다.
+이 가이드 전체에서 **"Live API"**를 두 플랫폼을 총칭하여 지칭하며, 플랫폼별 기능이나 차이점을 논의할 때만 "Gemini Live API" 또는 "Vertex AI Live API"를 명시합니다.
+### Live API란 무엇인가?
 
-- Use Case: An HVAC technician is on-site trying to diagnose a complex commercial air conditioning unit.
-- Multimodality (Video & Voice): The technician, wearing smart glasses or using a phone, can stream their point-of-view to the AI agent. They can ask, "I'm hearing a strange noise from this compressor. Can you identify it and pull up the diagnostic flowchart for this model?"
-- Live Interaction: The agent can guide the technician step-by-step, and the technician can ask clarifying questions or interrupt at any point without taking their hands off their tools.
+Live API는 Gemini 모델과의 **저지연 Bidi-streaming**을 가능하게 하는 Google의 실시간 대화형 AI 기술입니다.
+전통적인 request-response API와 달리 Live API는 다음을 지원하는 영구 WebSocket 연결을 설정합니다:
 
-#### Healthcare & Telemedicine
+**핵심 기능:**
 
-The agent can serve as a first point of contact for patient intake, triage, and basic consultations.
+- **Multimodal streaming**: audio, video, text의 연속 스트림을 실시간으로 처리
+- **Voice Activity Detection (VAD)**: 사용자가 말을 마쳤는지 자동으로 감지하여 명시적 신호 없이 자연스러운 턴테이킹을 가능하게 합니다.
+AI는 언제 응답을 시작하고 언제 더 많은 입력을 기다려야 하는지 알고 있습니다
+- **즉각적인 응답**: 최소 지연으로 인간과 같은 음성 또는 text 응답 제공
+- **지능형 중단**: 사용자가 인간 대화에서와 같이 AI 응답 중간에 중단할 수 있게 합니다
+- **Audio Transcription**: 사용자 입력과 모델 출력 모두의 실시간 전사로, 별도의 전사 서비스 없이 접근성 기능과 대화 로깅을 가능하게 합니다
+- **Session Management**: 긴 대화는 session resumption을 통해 여러 연결에 걸쳐 있을 수 있으며, API는 재연결 전반에 걸쳐 전체 대화 기록과 컨텍스트를 보존합니다
+- **Tool Integration**: Function calling이 스트리밍 모드에서 원활하게 작동하며, 대화가 계속되는 동안 도구가 백그라운드에서 실행됩니다
 
-- Use Case: A patient uses a provider's app for a preliminary consultation about a skin condition.
-- Multimodality (Video/Image): The patient can securely share a live video or high-resolution image of a rash. The AI can perform a preliminary analysis and ask clarifying questions.
+**Native Audio Model 기능:**
 
-#### Financial Services & Wealth Management
-
-An agent can provide clients with a secure, interactive, and data-rich way to manage their finances.
-
-- Use Case: A client wants to review their investment portfolio and discuss market trends.
-- Multimodality (Screen Sharing): The agent can share its screen to display charts, graphs, and portfolio performance data. The client could also share their screen to point to a specific news article and ask, "What is the potential impact of this event on my tech stocks?"
-- Live Interaction: Analyze the client's current portfolio allocation by accessing their account data.Simulate the impact of a potential trade on the portfolio's risk profile.
-
-## 1.2 Gemini Live API and Vertex AI Live API
-
-ADK's Bidi-streaming capabilities are powered by Live API technology, available through two platforms: **[Gemini Live API](https://ai.google.dev/gemini-api/docs/live)** (via Google AI Studio) and **[Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api)** (via Google Cloud). Both provide real-time, low-latency streaming conversations with Gemini models, but serve different development and deployment needs.
-
-Throughout this guide, we use **"Live API"** to refer to both platforms collectively, specifying "Gemini Live API" or "Vertex AI Live API" only when discussing platform-specific features or differences.
-
-### What is the Live API?
-
-Live API is Google's real-time conversational AI technology that enables **low-latency Bidi-streaming** with Gemini models. Unlike traditional request-response APIs, Live API establishes persistent WebSocket connections that support:
-
-**Core Capabilities:**
-
-- **Multimodal streaming**: Processes continuous streams of audio, video, and text in real-time
-- **Voice Activity Detection (VAD)**: Automatically detects when users finish speaking, enabling natural turn-taking without explicit signals. The AI knows when to start responding and when to wait for more input
-- **Immediate responses**: Delivers human-like spoken or text responses with minimal latency
-- **Intelligent interruption**: Enables users to interrupt the AI mid-response, just like human conversations
-- **Audio Transcription**: Real-time transcription of both user input and model output, enabling accessibility features and conversation logging without separate transcription services
-- **Session Management**: Long conversations can span multiple connections through session resumption, with the API preserving full conversation history and context across reconnections
-- **Tool Integration**: Function calling works seamlessly in streaming mode, with tools executing in the background while conversation continues
-
-**Native Audio Model Features:**
-
-- **Proactive Audio**: The model can initiate responses based on context awareness, creating more natural interactions where the AI offers help or clarification proactively (Native Audio models only)
-- **Affective Dialog**: Advanced models understand tone of voice and emotional context, adapting responses to match the conversational mood and user sentiment (Native Audio models only)
+- **Proactive Audio**: 모델은 컨텍스트 인식을 기반으로 응답을 시작할 수 있어 AI가 능동적으로 도움을 제공하거나 명확히 하는 더 자연스러운 상호작용을 만듭니다 (Native Audio 모델만 해당)
+- **Affective Dialog**: 고급 모델은 음성 톤과 감정적 컨텍스트를 이해하여 대화 분위기와 사용자 감정에 맞게 응답을 조정합니다 (Native Audio 모델만 해당)
 
 !!! note "Learn More"
 
-    For detailed information about Native Audio models and these features, see [Part 5: Audio and Video - Proactivity and Affective Dialog](part5.md#proactivity-and-affective-dialog).
+    Native Audio 모델 및 이러한 기능에 대한 자세한 정보는 [Part 5: Audio and Video - Proactivity and Affective Dialog](part5.md#proactivity-and-affective-dialog)를 참조하세요.
+**기술 사양:**
 
-**Technical Specifications:**
-
-- **Audio input**: 16-bit PCM at 16kHz (mono)
-- **Audio output**: 16-bit PCM at 24kHz (native audio models)
-- **Video input**: 1 frame per second, recommended 768x768 resolution
-- **Context windows**: Varies by model (typically 32k-128k tokens for Live API models). See [Gemini models](https://ai.google.dev/gemini-api/docs/models/gemini) for specific limits.
-- **Languages**: 24+ languages supported with automatic detection
+- **Audio input**: 16kHz에서 16비트 PCM (모노)
+- **Audio output**: 24kHz에서 16비트 PCM (native audio 모델)
+- **Video input**: 초당 1프레임, 권장 해상도 768x768
+- **Context windows**: 모델에 따라 다름 (일반적으로 Live API 모델의 경우 32k-128k 토큰).
+특정 제한 사항은 [Gemini models](https://ai.google.dev/gemini-api/docs/models/gemini)를 참조하세요.
+- **Languages**: 자동 감지로 지원되는 24개 이상의 언어
 
 ### Gemini Live API vs Vertex AI Live API
 
-Both APIs provide the same core Live API technology, but differ in deployment platform, authentication, and enterprise features:
+두 API 모두 동일한 핵심 Live API 기술을 제공하지만 배포 플랫폼, 인증 및 엔터프라이즈 기능에서 다릅니다:
 
-| **Aspect** | **Gemini Live API** | **Vertex AI Live API** |
+| **측면** | **Gemini Live API** | **Vertex AI Live API** |
 |--------|-----------------|-------------------|
 | **Access** | Google AI Studio | Google Cloud |
 | **Authentication** | API key (`GOOGLE_API_KEY`) | Google Cloud credentials (`GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`) |
-| **Best for** | Rapid prototyping, development, experimentation | Production deployments, enterprise applications |
-| **Session Duration** | Audio-only: 15 min<br>Audio+video: 2 min<br>With [Part 4: Context Window Compression](part4.md#live-api-context-window-compression): Unlimited | Both: 10 min<br>With [Part 4: Context Window Compression](part4.md#live-api-context-window-compression): Unlimited |
-| **Concurrent Sessions** | Tier-based quotas (see [API quotas](https://ai.google.dev/gemini-api/docs/quota)) | Up to 1,000 per project (configurable via quota requests) |
-| **Enterprise Features** | Basic | Advanced monitoring, logging, SLAs, session resumption (24h) |
-| **Setup Complexity** | Minimal (API key only) | Requires Google Cloud project setup |
+| **Best for** | 빠른 프로토타이핑, 개발, 실험 | 프로덕션 배포, 엔터프라이즈 애플리케이션 |
+| **Session Duration** | Audio-only: 15분<br>Audio+video: 2분<br>[Part 4: Context Window Compression](part4.md#live-api-context-window-compression) 사용 시: 무제한 | 둘 다: 10분<br>[Part 4: Context Window Compression](part4.md#live-api-context-window-compression) 사용 시: 무제한 |
+| **Concurrent Sessions** | 계층 기반 할당량 ([API quotas](https://ai.google.dev/gemini-api/docs/quota) 참조) | 프로젝트당 최대 1,000개 (할당량 요청을 통해 구성 가능) |
+| **Enterprise Features** | 기본 | 고급 모니터링, 로깅, SLA, session resumption (24시간) |
+| **Setup Complexity** | 최소 (API key만) | Google Cloud 프로젝트 설정 필요 |
 | **API Version** | `v1beta` | `v1beta1` |
 | **API Endpoint** | `generativelanguage.googleapis.com` | `{location}-aiplatform.googleapis.com` |
-| **Billing** | Usage tracked via API key | Google Cloud project billing |
+| **Billing** | API key를 통한 사용량 추적 | Google Cloud 프로젝트 청구 |
 
 !!! note "Live API Reference Notes"
 
-    **Concurrent session limits**: Quota-based and may vary by account tier or configuration. Check your current quotas in Google AI Studio or Google Cloud Console.
+    **Concurrent session limits**: 할당량 기반이며 계정 계층 또는 구성에 따라 다를 수 있습니다.
+Google AI Studio 또는 Google Cloud Console에서 현재 할당량을 확인하세요.
+**Official Documentation**: [Gemini Live API Guide](https://ai.google.dev/gemini-api/docs/live-guide) | [Vertex AI Live API Overview](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api)
 
-    **Official Documentation**: [Gemini Live API Guide](https://ai.google.dev/gemini-api/docs/live-guide) | [Vertex AI Live API Overview](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api)
+## 1.3 ADK Bidi-streaming: 실시간 Agent 애플리케이션 구축을 위해
 
-## 1.3 ADK Bidi-streaming: For Building Realtime Agent Applications
-
-Building realtime Agent applications from scratch presents significant engineering challenges. While Live API provides the underlying streaming technology, integrating it into production applications requires solving complex problems: managing WebSocket connections and reconnection logic, orchestrating tool execution and response handling, persisting conversation state across sessions, coordinating concurrent data flows for multimodal inputs, and handling platform differences between development and production environments.
-
-ADK transforms these challenges into simple, declarative APIs. Instead of spending months building infrastructure for session management, tool orchestration, and state persistence, developers can focus on defining agent behavior and creating user experiences. This section explores what ADK handles automatically and why it's the recommended path for building production-ready streaming applications.
-
-**Raw Live API v. ADK Bidi-streaming:**
+처음부터 실시간 Agent 애플리케이션을 구축하는 것은 상당한 엔지니어링 과제를 제시합니다.
+Live API가 기본 스트리밍 기술을 제공하지만, 프로덕션 애플리케이션에 통합하려면 복잡한 문제를 해결해야 합니다: WebSocket 연결 및 재연결 로직 관리, 도구 실행 및 응답 처리 오케스트레이션, 세션 전반에 걸친 대화 상태 지속, multimodal 입력을 위한 동시 데이터 흐름 조정, 개발 및 프로덕션 환경 간의 플랫폼 차이 처리.
+ADK는 이러한 과제를 간단하고 선언적인 API로 변환합니다.
+세션 관리, 도구 오케스트레이션 및 상태 지속을 위한 인프라를 구축하는 데 수개월을 보내는 대신, 개발자는 agent 동작을 정의하고 사용자 경험을 만드는 데 집중할 수 있습니다.
+이 섹션은 ADK가 자동으로 처리하는 것과 프로덕션 준비 스트리밍 애플리케이션을 구축하는 데 권장되는 경로인 이유를 탐구합니다.
+**Raw Live API v.
+ADK Bidi-streaming:**
 
 | Feature | Raw Live API (`google-genai` SDK) | ADK Bidi-streaming (`adk-python` and `adk-java` SDK) |
 |---------|-----------------------------------|------------------------------------------------------|
@@ -200,20 +233,20 @@ ADK transforms these challenges into simple, declarative APIs. Instead of spendi
 | **Async Event Processing Framework** | ❌ Manual async coordination and stream handling | ✅ `LiveRequestQueue`, `run_live()` async generator, automatic bidirectional flow coordination (see [Part 2](part2.md) and [Part 3](part3.md)) |
 | **App-level Session Persistence** | ❌ Manual implementation | ✅ SQL databases (PostgreSQL, MySQL, SQLite), Vertex AI, in-memory (see [ADK Session docs](https://google.github.io/adk-docs/sessions/)) |
 
-### Platform Flexibility
+### 플랫폼 유연성
 
-One of ADK's most powerful features is its transparent support for both [Gemini Live API](https://ai.google.dev/gemini-api/docs/live) and [Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api). This platform flexibility enables a seamless development-to-production workflow: develop locally with Gemini API using free API keys, then deploy to production with Vertex AI using enterprise Google Cloud infrastructure—all **without changing application code**, only environment configuration.
+ADK의 가장 강력한 기능 중 하나는 [Gemini Live API](https://ai.google.dev/gemini-api/docs/live)와 [Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api) 모두에 대한 투명한 지원입니다.
+이 플랫폼 유연성은 원활한 개발-프로덕션 워크플로우를 가능하게 합니다: 무료 API key를 사용하여 Gemini API로 로컬에서 개발한 다음, 엔터프라이즈 Google Cloud 인프라를 사용하여 Vertex AI로 프로덕션에 배포—모두 **애플리케이션 코드 변경 없이**, 환경 구성만 변경합니다.
+#### 플랫폼 선택 작동 방식
 
-#### How Platform Selection Works
+ADK는 `GOOGLE_GENAI_USE_VERTEXAI` 환경 변수를 사용하여 사용할 Live API 플랫폼을 결정합니다:
 
-ADK uses the `GOOGLE_GENAI_USE_VERTEXAI` environment variable to determine which Live API platform to use:
+- `GOOGLE_GENAI_USE_VERTEXAI=FALSE` (또는 설정되지 않음): Google AI Studio를 통해 Gemini Live API 사용
+- `GOOGLE_GENAI_USE_VERTEXAI=TRUE`: Google Cloud를 통해 Vertex AI Live API 사용
 
-- `GOOGLE_GENAI_USE_VERTEXAI=FALSE` (or not set): Uses Gemini Live API via Google AI Studio
-- `GOOGLE_GENAI_USE_VERTEXAI=TRUE`: Uses Vertex AI Live API via Google Cloud
-
-This environment variable is read by the underlying `google-genai` SDK when ADK creates the LLM connection. No code changes are needed when switching platforms—only environment configuration changes.
-
-##### Development Phase: Gemini Live API (Google AI Studio)
+이 환경 변수는 ADK가 LLM 연결을 생성할 때 기본 `google-genai` SDK에 의해 읽힙니다.
+플랫폼을 전환할 때 코드 변경이 필요하지 않습니다—환경 구성 변경만 필요합니다.
+##### 개발 단계: Gemini Live API (Google AI Studio)
 
 ```bash
 # .env.development
@@ -221,14 +254,14 @@ GOOGLE_GENAI_USE_VERTEXAI=FALSE
 GOOGLE_API_KEY=your_api_key_here
 ```
 
-**Benefits:**
+**장점:**
 
-- Rapid prototyping with free API keys from Google AI Studio
-- No Google Cloud setup required
-- Instant experimentation with streaming features
-- Zero infrastructure costs during development
+- Google AI Studio의 무료 API key로 빠른 프로토타이핑
+- Google Cloud 설정 불필요
+- 스트리밍 기능 즉시 실험
+- 개발 중 인프라 비용 없음
 
-##### Production Phase: Vertex AI Live API (Google Cloud)
+##### 프로덕션 단계: Vertex AI Live API (Google Cloud)
 
 ```bash
 # .env.production
@@ -237,22 +270,21 @@ GOOGLE_CLOUD_PROJECT=your_project_id
 GOOGLE_CLOUD_LOCATION=us-central1
 ```
 
-**Benefits:**
+**장점:**
 
-- Enterprise-grade infrastructure via Google Cloud
-- Advanced monitoring, logging, and cost controls
-- Integration with existing Google Cloud services
-- Production SLAs and support
-- **No code changes required** - just environment configuration
+- Google Cloud를 통한 엔터프라이즈급 인프라
+- 고급 모니터링, 로깅 및 비용 제어
+- 기존 Google Cloud 서비스와의 통합
+- 프로덕션 SLA 및 지원
+- **코드 변경 불필요** - 환경 구성만 필요
 
-By handling the complexity of session management, tool orchestration, state persistence, and platform differences, ADK lets you focus on building intelligent agent experiences rather than wrestling with streaming infrastructure. The same code works seamlessly across development and production environments, giving you the full power of Bidi-streaming without the implementation burden.
+세션 관리, 도구 오케스트레이션, 상태 지속 및 플랫폼 차이의 복잡성을 처리함으로써, ADK는 스트리밍 인프라와 씨름하는 대신 지능형 agent 경험을 구축하는 데 집중할 수 있게 합니다.
+동일한 코드가 개발 및 프로덕션 환경 전반에 걸쳐 원활하게 작동하여 구현 부담 없이 Bidi-streaming의 전체 기능을 제공합니다.
+## 1.4 ADK Bidi-streaming 아키텍처 개요
 
-## 1.4 ADK Bidi-streaming Architecture Overview
-
-Now that you understand Live API technology and why ADK adds value, let's explore how ADK actually works. This section maps the complete data flow from your application through ADK's pipeline to Live API and back, showing which components handle which responsibilities.
-
-You'll see how key components like `LiveRequestQueue`, `Runner`, and `Agent` orchestrate streaming conversations without requiring you to manage WebSocket connections, coordinate async flows, or handle platform-specific API differences.
-
+이제 Live API 기술과 ADK가 가치를 추가하는 이유를 이해했으니, ADK가 실제로 어떻게 작동하는지 살펴보겠습니다.
+이 섹션은 애플리케이션에서 ADK의 파이프라인을 통해 Live API로, 그리고 다시 돌아오는 완전한 데이터 흐름을 매핑하여 어떤 컴포넌트가 어떤 책임을 처리하는지 보여줍니다.
+`LiveRequestQueue`, `Runner`, `Agent`와 같은 주요 컴포넌트가 WebSocket 연결 관리, async 흐름 조정, 플랫폼별 API 차이 처리 없이 스트리밍 대화를 오케스트레이션하는 방법을 볼 수 있습니다.
 ### High-Level Architecture
 
 ```mermaid
@@ -302,18 +334,19 @@ graph TB
 
 | Developer provides: | ADK provides: | Live API provide: |
 |---------------------|---------------|------------------|
-| **Web / Mobile**: Frontend applications that users interact with, handling UI/UX, user input capture, and response display<br><br>**[WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket) / [SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) Server**: Real-time communication server (such as [FastAPI](https://fastapi.tiangolo.com/)) that manages client connections, handles streaming protocols, and routes messages between clients and ADK<br><br>**`Agent`**: Custom AI agent definition with specific instructions, tools, and behavior tailored to your application's needs | **[LiveRequestQueue](https://github.com/google/adk-python/blob/main/src/google/adk/agents/live_request_queue.py)**: Message queue that buffers and sequences incoming user messages (text content, audio blobs, control signals) for orderly processing by the agent<br><br>**[Runner](https://github.com/google/adk-python/blob/main/src/google/adk/runners.py)**: Execution engine that orchestrates agent sessions, manages conversation state, and provides the `run_live()` streaming interface<br><br>**[RunConfig](https://github.com/google/adk-python/blob/main/src/google/adk/agents/run_config.py)**: Configuration for streaming behavior, modalities, and advanced features<br><br>**Internal components** (managed automatically, not directly used by developers): [LLM Flow](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/base_llm_flow.py) for processing pipeline and [GeminiLlmConnection](https://github.com/google/adk-python/blob/main/src/google/adk/models/gemini_llm_connection.py) for protocol translation | **[Gemini Live API](https://ai.google.dev/gemini-api/docs/live)** (via Google AI Studio) and **[Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api)** (via Google Cloud): Google's real-time language model services that process streaming input, generate responses, handle interruptions, support multimodal content (text, audio, video), and provide advanced AI capabilities like function calling and contextual understanding |
+| **Web / Mobile**: 사용자가 상호작용하는 프론트엔드 애플리케이션으로, UI/UX 처리, 사용자 입력 캡처, 응답 표시를 담당합니다<br><br>**[WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket) / [SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) Server**: 클라이언트 연결을 관리하고, 스트리밍 프로토콜을 처리하며, 클라이언트와 ADK 간 메시지를 라우팅하는 실시간 통신 서버(예: [FastAPI](https://fastapi.tiangolo.com/))<br><br>**`Agent`**: 애플리케이션의 요구사항에 맞게 특정 지시사항, 도구 및 동작을 가진 사용자 정의 AI agent 정의 | **[LiveRequestQueue](https://github.com/google/adk-python/blob/main/src/google/adk/agents/live_request_queue.py)**: agent가 순서대로 처리할 수 있도록 들어오는 사용자 메시지(text 콘텐츠, audio blob, control 신호)를 버퍼링하고 순서를 정하는 메시지 queue<br><br>**[Runner](https://github.com/google/adk-python/blob/main/src/google/adk/runners.py)**: agent 세션을 오케스트레이션하고, 대화 상태를 관리하며, `run_live()` 스트리밍 인터페이스를 제공하는 실행 엔진<br><br>**[RunConfig](https://github.com/google/adk-python/blob/main/src/google/adk/agents/run_config.py)**: 스트리밍 동작, modality 및 고급 기능에 대한 구성<br><br>**Internal components** (자동으로 관리되며 개발자가 직접 사용하지 않음): 처리 파이프라인을 위한 [LLM Flow](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/base_llm_flow.py) 및 프로토콜 변환을 위한 [GeminiLlmConnection](https://github.com/google/adk-python/blob/main/src/google/adk/models/gemini_llm_connection.py) | **[Gemini Live API](https://ai.google.dev/gemini-api/docs/live)** (Google AI Studio를 통해) 및 **[Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api)** (Google Cloud를 통해): 스트리밍 입력을 처리하고, 응답을 생성하며, 중단을 처리하고, multimodal 콘텐츠(text, audio, video)를 지원하며, function calling 및 컨텍스트 이해와 같은 고급 AI 기능을 제공하는 Google의 실시간 언어 모델 서비스 |
 
-This architecture demonstrates ADK's clear separation of concerns: your application handles user interaction and transport protocols, ADK manages the streaming orchestration and state, and Live API provide the AI intelligence. By abstracting away the complexity of LLM-side streaming connection management, event loops, and protocol translation, ADK enables you to focus on building agent behavior and user experiences rather than streaming infrastructure.
+이 아키텍처는 ADK의 명확한 관심사 분리를 보여줍니다: 애플리케이션은 사용자 상호작용 및 전송 프로토콜을 처리하고, ADK는 스트리밍 오케스트레이션 및 상태를 관리하며, Live API는 AI 지능을 제공합니다.
+LLM 측 스트리밍 연결 관리, event loop, 프로토콜 변환의 복잡성을 추상화함으로써, ADK는 스트리밍 인프라보다는 agent 동작 및 사용자 경험 구축에 집중할 수 있게 합니다.
+## 1.5 ADK Bidi-streaming 애플리케이션 라이프사이클
 
-## 1.5 ADK Bidi-streaming Application Lifecycle
-
-ADK Bidi-streaming integrates Live API session into the ADK framework's application lifecycle. This integration creates a four-phase lifecycle that combines ADK's agent management with Live API's real-time streaming capabilities:
+ADK Bidi-streaming은 Live API session을 ADK 프레임워크의 애플리케이션 라이프사이클에 통합합니다.
+이 통합은 ADK의 agent 관리와 Live API의 실시간 스트리밍 기능을 결합한 4단계 라이프사이클을 만듭니다:
 
 - **Phase 1: Application Initialization** (Once at Startup)
   - ADK Application initialization
     - Create an [Agent](https://google.github.io/adk-docs/agents/): for interacting with users, utilize external tools, and coordinate with other agents.
-    - Create a [SessionService](https://google.github.io/adk-docs/sessions/session/#managing-sessions-with-a-sessionservice): for getting or creating ADK `Session`
+- Create a [SessionService](https://google.github.io/adk-docs/sessions/session/#managing-sessions-with-a-sessionservice): for getting or creating ADK `Session`
     - Create a [Runner](https://google.github.io/adk-docs/runtime/): for providing a runtime for the Agent
 
 - **Phase 2: Session Initialization** (Once per User Session)
@@ -346,8 +379,8 @@ graph TD
     style D fill:#ffebee
 ```
 
-This flowchart shows the high-level lifecycle phases and how they connect. The detailed sequence diagram below illustrates the specific components and interactions within each phase.
-
+이 플로우차트는 고수준 라이프사이클 단계와 연결 방식을 보여줍니다.
+아래의 상세 시퀀스 다이어그램은 각 단계 내의 특정 컴포넌트와 상호작용을 설명합니다.
 ```mermaid
 sequenceDiagram
     participant Client
@@ -403,17 +436,16 @@ sequenceDiagram
     end
 ```
 
-In the following sections, you'll see each phase detailed, showing exactly when to create each component and how they work together. Understanding this lifecycle pattern is essential for building robust streaming applications that can handle multiple concurrent sessions efficiently.
+다음 섹션에서는 각 단계를 자세히 살펴보고, 각 컴포넌트를 정확히 언제 생성하는지와 함께 작동하는 방식을 보여줍니다.
+이 라이프사이클 패턴을 이해하는 것은 여러 동시 세션을 효율적으로 처리할 수 있는 강력한 스트리밍 애플리케이션을 구축하는 데 필수적입니다.
+### Phase 1: 애플리케이션 초기화
 
+이 컴포넌트들은 애플리케이션이 시작될 때 한 번 생성되며 모든 스트리밍 세션에서 공유됩니다.
+agent의 기능을 정의하고, 대화 기록을 관리하며, 스트리밍 실행을 오케스트레이션합니다.
+#### Agent 정의하기
 
-### Phase 1: Application Initialization
-
-These components are created once when your application starts and shared across all streaming sessions. They define your agent's capabilities, manage conversation history, and orchestrate the streaming execution.
-
-#### Define Your Agent
-
-The `Agent` is the core of your streaming application—it defines what your AI can do, how it should behave, and which AI model powers it. You configure your agent with a specific model, tools it can use (like Google Search or custom APIs), and instructions that shape its personality and behavior.
-
+`Agent`는 스트리밍 애플리케이션의 핵심입니다—AI가 할 수 있는 것, 동작 방식, 어떤 AI 모델이 이를 구동하는지를 정의합니다.
+특정 모델, 사용할 수 있는 도구(Google Search 또는 사용자 정의 API 등), 성격과 동작을 형성하는 지시사항으로 agent를 구성합니다.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/google_search_agent/agent.py#L10-L15" target="_blank">agent.py:10-15</a>'
 """Google Search Agent definition for ADK Bidi-streaming demo."""
 
@@ -432,22 +464,22 @@ agent = Agent(
 )
 ```
 
-The agent instance is **stateless and reusable**—you create it once and use it for all streaming sessions. Agent configuration is covered in the [ADK Agent documentation](https://google.github.io/adk-docs/agents/).
-
+agent 인스턴스는 **상태가 없고 재사용 가능**합니다—한 번 생성하고 모든 스트리밍 세션에서 사용합니다.
+Agent 구성은 [ADK Agent documentation](https://google.github.io/adk-docs/agents/)에서 다룹니다.
 !!! note "Model Availability"
 
     For the latest supported models and their capabilities, see [Part 5: Understanding Audio Model Architectures](part5.md#understanding-audio-model-architectures).
-
 !!! note "Agent vs LlmAgent"
 
-    `Agent` is the recommended shorthand for `LlmAgent` (both are imported from `google.adk.agents`). They are identical - use whichever you prefer. This guide uses `Agent` for brevity, but you may see `LlmAgent` in other ADK documentation and examples.
+    `Agent` is the recommended shorthand for `LlmAgent` (both are imported from `google.adk.agents`).
+They are identical - use whichever you prefer.
+This guide uses `Agent` for brevity, but you may see `LlmAgent` in other ADK documentation and examples.
+#### SessionService 정의하기
 
-#### Define Your SessionService
-
-The ADK [Session](https://google.github.io/adk-docs/sessions/session/) manages conversation state and history across streaming sessions. It stores and retrieves session data, enabling features like conversation resumption and context persistence.
-
-To create a `Session`, or get an existing one for a specified `session_id`, every ADK application needs to have a [SessionService](https://google.github.io/adk-docs/sessions/session/#managing-sessions-with-a-sessionservice). For development purpose, ADK provides a simple `InMemorySessionService` that will lose the `Session` state when the application shuts down.
-
+ADK [Session](https://google.github.io/adk-docs/sessions/session/)은 스트리밍 세션 전반에 걸쳐 대화 상태와 기록을 관리합니다.
+세션 데이터를 저장하고 검색하여 대화 재개 및 컨텍스트 지속과 같은 기능을 가능하게 합니다.
+`Session`을 생성하거나 지정된 `session_id`에 대한 기존 세션을 가져오려면 모든 ADK 애플리케이션에 [SessionService](https://google.github.io/adk-docs/sessions/session/#managing-sessions-with-a-sessionservice)가 필요합니다.
+개발 목적으로 ADK는 애플리케이션이 종료될 때 `Session` 상태를 잃는 간단한 `InMemorySessionService`를 제공합니다.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L46" target="_blank">main.py:46</a>'
 from google.adk.sessions import InMemorySessionService
 
@@ -471,12 +503,14 @@ For production applications, choose a persistent session service based on your i
 - You need tight integration with Vertex AI features
 - Example: `VertexAiSessionService(project="my-project")`
 
-Both provide the same session persistence capabilities—choose based on your infrastructure. With persistent session services, the state of the `Session` will be preserved even after application shutdown. See the [ADK Session Management documentation](https://google.github.io/adk-docs/sessions/ for more details.
+Both provide the same session persistence capabilities—choose based on your infrastructure.
+With persistent session services, the state of the `Session` will be preserved even after application shutdown.
+See the [ADK Session Management documentation](https://google.github.io/adk-docs/sessions/) for more details.
+#### Runner 정의하기
 
-#### Define Your Runner
-
-The [Runner](https://google.github.io/adk-docs/runtime/) provides the runtime for the `Agent`. It manages the conversation flow, coordinates tool execution, handles events, and integrates with session storage. You create one runner instance at application startup and reuse it for all streaming sessions.
-
+[Runner](https://google.github.io/adk-docs/runtime/)는 `Agent`에 대한 runtime을 제공합니다.
+대화 흐름을 관리하고, 도구 실행을 조정하며, 이벤트를 처리하고, 세션 저장소와 통합합니다.
+애플리케이션 시작 시 하나의 runner 인스턴스를 생성하고 모든 스트리밍 세션에서 재사용합니다.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L34" target="_blank">main.py:34,49-53</a>'
 from google.adk.runners import Runner
 
@@ -490,48 +524,51 @@ runner = Runner(
 )
 ```
 
-The `app_name` parameter is required and identifies your application in session storage. All sessions for your application are organized under this name.
+`app_name` 매개변수는 필수이며 세션 저장소에서 애플리케이션을 식별합니다.
+애플리케이션의 모든 세션은 이 이름 아래에 구성됩니다.
+### Phase 2: 세션 초기화
 
-### Phase 2: Session Initialization
+#### 세션 가져오기 또는 생성하기
 
-#### Get or Create Session
-
-ADK `Session` provides a "conversation thread" of the Bidi-streaming application. Just like you wouldn't start every text message from scratch, agents need context regarding the ongoing interaction. `Session` is the ADK object designed specifically to track and manage these individual conversation threads.
-
+ADK `Session`은 Bidi-streaming 애플리케이션의 "대화 스레드"를 제공합니다.
+모든 텍스트 메시지를 처음부터 시작하지 않는 것처럼, agent는 진행 중인 상호작용에 대한 컨텍스트가 필요합니다.
+`Session`은 이러한 개별 대화 스레드를 추적하고 관리하도록 특별히 설계된 ADK 객체입니다.
 ##### ADK `Session` vs Live API session
 
-ADK `Session` (managed by SessionService) provides **persistent conversation storage** across multiple Bidi-streaming sessions (can spans hours, days or even months), while Live API session (managed by Live API backend) is **a transient streaming context** that exists only during single Bidi-streaming event loop (spans minutes or hours typically) that we will discuss later. When the loop starts, ADK initializes the Live API session with history from the ADK `Session`, then updates the ADK `Session` as new events occur.
-
+ADK `Session`(SessionService에 의해 관리됨)은 여러 Bidi-streaming 세션에 걸쳐 **영구 대화 저장소**를 제공합니다(수시간, 수일 또는 수개월에 걸칠 수 있음).
+반면 Live API session(Live API 백엔드에 의해 관리됨)은 단일 Bidi-streaming event loop 동안에만 존재하는 **일시적인 스트리밍 컨텍스트**입니다(일반적으로 수분 또는 수시간).
+나중에 논의할 내용입니다.
+루프가 시작되면 ADK는 ADK `Session`의 기록으로 Live API session을 초기화한 다음, 새 이벤트가 발생할 때 ADK `Session`을 업데이트합니다.
 !!! note "Learn More"
 
     For a detailed comparison with sequence diagrams, see [Part 4: ADK `Session` vs Live API session](part4.md#adk-session-vs-live-api-session).
+##### 세션 식별자는 애플리케이션에서 정의됨
 
-##### Session Identifiers Are Application-Defined
-
-Sessions are identified by three parameters: `app_name`, `user_id`, and `session_id`. This three-level hierarchy enables multi-tenant applications where each user can have multiple concurrent sessions.
-
-Both `user_id` and `session_id` are **arbitrary string identifiers** that you define based on your application's needs. ADK performs no format validation beyond `.strip()` on `session_id`—you can use any string values that make sense for your application:
+세션은 세 가지 매개변수로 식별됩니다: `app_name`, `user_id`, `session_id`.
+이 3단계 계층 구조는 각 사용자가 여러 동시 세션을 가질 수 있는 멀티테넌트 애플리케이션을 가능하게 합니다.
+`user_id`와 `session_id` 모두 애플리케이션의 요구사항에 따라 정의하는 **임의의 문자열 식별자**입니다.
+ADK는 `session_id`에 대해 `.strip()` 이상의 형식 검증을 수행하지 않습니다—애플리케이션에 의미가 있는 모든 문자열 값을 사용할 수 있습니다:
 
 - **`user_id` examples**: User UUIDs (`"550e8400-e29b-41d4-a716-446655440000"`), email addresses (`"alice@example.com"`), database IDs (`"user_12345"`), or simple identifiers (`"demo-user"`)
 - **`session_id` examples**: Custom session tokens, UUIDs, timestamp-based IDs (`"session_2025-01-27_143022"`), or simple identifiers (`"demo-session"`)
 
-**Auto-generation**: If you pass `session_id=None` or an empty string to `create_session()`, ADK automatically generates a UUID for you (e.g., `"550e8400-e29b-41d4-a716-446655440000"`).
-
-**Organizational hierarchy**: These identifiers organize sessions in a three-level structure:
+**자동 생성**: `create_session()`에 `session_id=None` 또는 빈 문자열을 전달하면 ADK가 자동으로 UUID를 생성합니다(예: `"550e8400-e29b-41d4-a716-446655440000"`).
+**조직 계층 구조**: 이러한 식별자는 3단계 구조로 세션을 구성합니다:
 
 ```text
 app_name → user_id → session_id → Session
 ```
 
-This design enables scenarios like:
+이 설계는 다음과 같은 시나리오를 가능하게 합니다:
 
-- Multi-tenant applications where different users have isolated conversation spaces
-- Single users with multiple concurrent chat threads (e.g., different topics)
-- Per-device or per-browser session isolation
+- 다른 사용자가 격리된 대화 공간을 갖는 멀티테넌트 애플리케이션
+- 여러 동시 채팅 스레드를 가진 단일 사용자(예: 다른 주제)
+- 디바이스별 또는 브라우저별 세션 격리
 
-##### Recommended Pattern: Get-or-Create
+##### 권장 패턴: Get-or-Create
 
-The recommended production pattern is to check if a session exists first, then create it only if needed. This approach safely handles both new sessions and conversation resumption:
+권장되는 프로덕션 패턴은 먼저 세션이 존재하는지 확인한 다음 필요한 경우에만 생성하는 것입니다.
+이 접근 방식은 새 세션과 대화 재개를 모두 안전하게 처리합니다:
 
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L110-L121" target="_blank">main.py:110-121</a>'
 # Get or create session (handles both new sessions and reconnections)
@@ -548,18 +585,17 @@ if not session:
     )
 ```
 
-This pattern works correctly in all scenarios:
+이 패턴은 모든 시나리오에서 올바르게 작동합니다:
 
-- **New conversations**: If the session doesn't exist, it's created automatically
-- **Resuming conversations**: If the session already exists (e.g., reconnection after network interruption), the existing session is reused with full conversation history
-- **Idempotent**: Safe to call multiple times without errors
+- **새 대화**: 세션이 존재하지 않으면 자동으로 생성됩니다
+- **대화 재개**: 세션이 이미 존재하는 경우(예: 네트워크 중단 후 재연결), 전체 대화 기록과 함께 기존 세션이 재사용됩니다
+- **멱등성**: 오류 없이 여러 번 호출해도 안전합니다
 
-**Important**: The session must exist before calling `runner.run_live()` with the same identifiers. If the session doesn't exist, `run_live()` will raise `ValueError: Session not found`.
+**중요**: 동일한 식별자로 `runner.run_live()`를 호출하기 전에 세션이 존재해야 합니다.
+세션이 존재하지 않으면 `run_live()`는 `ValueError: Session not found`를 발생시킵니다.
+#### RunConfig 생성하기
 
-#### Create RunConfig
-
-[RunConfig](part4.md) defines the streaming behavior for this specific session—which modalities to use (text or audio), whether to enable transcription, voice activity detection, proactivity, and other advanced features.
-
+[RunConfig](part4.md)는 이 특정 세션에 대한 스트리밍 동작을 정의합니다—사용할 modality(text 또는 audio), 전사 활성화 여부, voice activity detection, proactivity 및 기타 고급 기능.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L89-L95" target="_blank">main.py:89-95</a>'
 from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.genai import types
@@ -575,33 +611,35 @@ run_config = RunConfig(
 )
 ```
 
-`RunConfig` is **session-specific**—each streaming session can have different configuration. For example, one user might prefer text-only responses while another uses voice mode. See [Part 4: Understanding RunConfig](part4.md) for complete configuration options.
+`RunConfig`는 **세션별**입니다—각 스트리밍 세션은 다른 구성을 가질 수 있습니다.
+예를 들어, 한 사용자는 text 전용 응답을 선호할 수 있지만 다른 사용자는 음성 모드를 사용할 수 있습니다.
+전체 구성 옵션은 [Part 4: Understanding RunConfig](part4.md)를 참조하세요.
+#### LiveRequestQueue 생성하기
 
-#### Create LiveRequestQueue
-
-`LiveRequestQueue` is the communication channel for sending messages to the agent during streaming. It's a thread-safe async queue that buffers user messages (text content, audio blobs, activity signals) for orderly processing.
-
+`LiveRequestQueue`는 스트리밍 중 agent에게 메시지를 보내는 통신 채널입니다.
+순서대로 처리하기 위해 사용자 메시지(text 콘텐츠, audio blob, activity 신호)를 버퍼링하는 스레드 안전 async queue입니다.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L123" target="_blank">main.py:123</a>'
 from google.adk.agents.live_request_queue import LiveRequestQueue
 
 live_request_queue = LiveRequestQueue()
 ```
 
-`LiveRequestQueue` is **session-specific and stateful**—you create a new queue for each streaming session and close it when the session ends. Unlike `Agent` and `Runner`, queues cannot be reused across sessions.
-
+`LiveRequestQueue`는 **세션별이며 상태를 가집니다**—각 스트리밍 세션에 대해 새 queue를 생성하고 세션이 끝나면 닫습니다.
+`Agent` 및 `Runner`와 달리 queue는 세션 간에 재사용할 수 없습니다.
 !!! warning "One Queue Per Session"
 
-    Never reuse a `LiveRequestQueue` across multiple streaming sessions. Each call to `run_live()` requires a fresh queue. Reusing queues can cause message ordering issues and state corruption.
+    Never reuse a `LiveRequestQueue` across multiple streaming sessions.
+Each call to `run_live()` requires a fresh queue.
+Reusing queues can cause message ordering issues and state corruption.
+The close signal persists in the queue (see [`live_request_queue.py:59-60`](https://github.com/google/adk-python/blob/main/src/google/adk/agents/live_request_queue.py#L59-L60)) and terminates the sender loop (see [`base_llm_flow.py:238-240`](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/base_llm_flow.py#L238-L240)).
+Reusing a queue would carry over this signal and any remaining messages from the previous session.
+### Phase 3: `run_live()` event loop를 사용한 Bidi-streaming
 
-    The close signal persists in the queue (see [`live_request_queue.py:59-60`](https://github.com/google/adk-python/blob/main/src/google/adk/agents/live_request_queue.py#L59-L60)) and terminates the sender loop (see [`base_llm_flow.py:238-240`](https://github.com/google/adk-python/blob/main/src/google/adk/flows/llm_flows/base_llm_flow.py#L238-L240)). Reusing a queue would carry over this signal and any remaining messages from the previous session.
+스트리밍 루프가 실행되면 agent에게 메시지를 보내고 **동시에** 응답을 받을 수 있습니다—이것이 작동 중인 Bidi-streaming입니다.
+agent는 새로운 입력을 보내는 동안 응답을 생성할 수 있어 자연스러운 중단 기반 대화를 가능하게 합니다.
+#### Agent에게 메시지 보내기
 
-### Phase 3: Bidi-streaming with `run_live()` event loop
-
-Once the streaming loop is running, you can send messages to the agent and receive responses **concurrently**—this is Bidi-streaming in action. The agent can be generating a response while you're sending new input, enabling natural interruption-based conversation.
-
-#### Send Messages to the Agent
-
-Use `LiveRequestQueue` methods to send different types of messages to the agent during the streaming session:
+스트리밍 세션 중에 `LiveRequestQueue` 메서드를 사용하여 agent에게 다양한 유형의 메시지를 보냅니다:
 
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L136-L176" target="_blank">main.py:136-176</a>'
 from google.genai import types
@@ -618,14 +656,13 @@ audio_blob = types.Blob(
 live_request_queue.send_realtime(audio_blob)
 ```
 
-These methods are **non-blocking**—they immediately add messages to the queue without waiting for processing. This enables smooth, responsive user experiences even during heavy AI processing.
+이러한 메서드는 **논블로킹**입니다—처리를 기다리지 않고 즉시 메시지를 queue에 추가합니다.
+이를 통해 무거운 AI 처리 중에도 부드럽고 반응형 사용자 경험을 가능하게 합니다.
+자세한 API 문서는 [Part 2: Sending messages with LiveRequestQueue](part2.md)를 참조하세요.
+#### 이벤트 수신 및 처리
 
-See [Part 2: Sending messages with LiveRequestQueue](part2.md) for detailed API documentation.
-
-#### Receive and Process Events
-
-The `run_live()` async generator continuously yields `Event` objects as the agent processes input and generates responses. Each event represents a discrete occurrence—partial text generation, audio chunks, tool execution, transcription, interruption, or turn completion.
-
+`run_live()` async generator는 agent가 입력을 처리하고 응답을 생성할 때 지속적으로 `Event` 객체를 생성합니다.
+각 이벤트는 개별 발생을 나타냅니다—부분 text 생성, audio 청크, 도구 실행, 전사, 중단 또는 턴 완료.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L178-L190" target="_blank">main.py:178-190</a>'
 async for event in runner.run_live(
     user_id=user_id,
@@ -637,32 +674,29 @@ async for event in runner.run_live(
     await websocket.send_text(event_json)
 ```
 
-Events are designed for **streaming delivery**—you receive partial responses as they're generated, not just complete messages. This enables real-time UI updates and responsive user experiences.
+이벤트는 **스트리밍 전달**을 위해 설계되었습니다—완전한 메시지뿐만 아니라 생성되는 대로 부분 응답을 받습니다.
+이를 통해 실시간 UI 업데이트와 반응형 사용자 경험을 가능하게 합니다.
+포괄적인 이벤트 처리 패턴은 [Part 3: Event handling with run_live()](part3.md)를 참조하세요.
+### Phase 4: Live API session 종료
 
-See [Part 3: Event handling with run_live()](part3.md) for comprehensive event handling patterns.
+스트리밍 세션이 종료되어야 할 때(사용자 연결 끊김, 대화 완료, 타임아웃 발생) queue를 우아하게 닫아 Live API session 종료를 신호합니다.
+#### Queue 닫기
 
-### Phase 4: Terminate Live API session
-
-When the streaming session should end (user disconnects, conversation completes, timeout occurs), close the queue gracefully to signal termination to terminate the Live API session.
-
-#### Close the Queue
-
-Send a close signal through the queue to terminate the streaming loop:
+스트리밍 루프를 종료하기 위해 queue를 통해 close 신호를 보냅니다:
 
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L213" target="_blank">main.py:213</a>'
 live_request_queue.close()
 ```
 
-This signals `run_live()` to stop yielding events and exit the async generator loop. The agent completes any in-progress processing and the streaming session ends cleanly.
+이것은 `run_live()`에 이벤트 생성을 중지하고 async generator 루프를 종료하도록 신호를 보냅니다.
+agent는 진행 중인 처리를 완료하고 스트리밍 세션이 깔끔하게 종료됩니다.
+### FastAPI 애플리케이션 예제
 
-### FastAPI Application Example
-
-Here's a complete FastAPI WebSocket application showing all four phases integrated with proper Bidi-streaming. The key pattern is **upstream/downstream tasks**: the upstream task receives messages from WebSocket and sends them to `LiveRequestQueue`, while the downstream task receives `Event` objects from `run_live()` and sends them to WebSocket.
-
+적절한 Bidi-streaming과 통합된 4단계를 모두 보여주는 완전한 FastAPI WebSocket 애플리케이션입니다.
+핵심 패턴은 **upstream/downstream 작업**입니다: upstream 작업은 WebSocket에서 메시지를 받아 `LiveRequestQueue`로 보내고, downstream 작업은 `run_live()`에서 `Event` 객체를 받아 WebSocket으로 보냅니다.
 !!! note "Complete Demo Implementation"
 
     For the production-ready implementation with multimodal support (text, audio, image), see the complete [`main.py`](https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py) file.
-
 **Complete Implementation:**
 
 ```python
@@ -780,21 +814,22 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str, session_id: str
 
 !!! note "Async Context Required"
 
-    All ADK bidirectional streaming applications **must run in an async context**. This requirement comes from multiple components:
+    모든 ADK 양방향 스트리밍 애플리케이션은 **async 컨텍스트에서 실행되어야 합니다**.
+이 요구사항은 여러 컴포넌트에서 비롯됩니다:
 
-    - **`run_live()`**: ADK's streaming method is an async generator with no synchronous wrapper (unlike `run()`)
-    - **Session operations**: `get_session()` and `create_session()` are async methods
-    - **WebSocket operations**: FastAPI's `websocket.accept()`, `receive_text()`, and `send_text()` are all async
-    - **Concurrent tasks**: The upstream/downstream pattern requires `asyncio.gather()` for concurrent execution
+    - **`run_live()`**: ADK의 스트리밍 메서드는 동기 래퍼가 없는 async generator입니다(`run()`과 달리)
+    - **Session 작업**: `get_session()` 및 `create_session()`은 async 메서드입니다
+    - **WebSocket 작업**: FastAPI의 `websocket.accept()`, `receive_text()`, `send_text()`는 모두 async입니다
+    - **동시 작업**: upstream/downstream 패턴은 동시 실행을 위해 `asyncio.gather()`가 필요합니다
 
-    All code examples in this guide assume you're running in an async context (e.g., within an async function or coroutine). For consistency with ADK's official documentation patterns, examples show the core logic without boilerplate wrapper functions.
-
-### Key Concepts
+    이 가이드의 모든 코드 예제는 async 컨텍스트에서 실행되는 것으로 가정합니다(예: async 함수 또는 coroutine 내).
+ADK의 공식 문서 패턴과의 일관성을 위해 예제는 보일러플레이트 래퍼 함수 없이 핵심 로직을 보여줍니다.
+### 주요 개념
 
 **Upstream Task (WebSocket → LiveRequestQueue)**
 
-The upstream task continuously receives messages from the WebSocket client and forwards them to the `LiveRequestQueue`. This enables the user to send messages to the agent at any time, even while the agent is generating a response.
-
+upstream 작업은 WebSocket 클라이언트에서 지속적으로 메시지를 받아 `LiveRequestQueue`로 전달합니다.
+이를 통해 사용자는 agent가 응답을 생성하는 동안에도 언제든지 agent에게 메시지를 보낼 수 있습니다.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L129-L176" target="_blank">main.py:129-176</a>'
 async def upstream_task() -> None:
     """Receives messages from WebSocket and sends to LiveRequestQueue."""
@@ -809,8 +844,8 @@ async def upstream_task() -> None:
 
 **Downstream Task (run_live() → WebSocket)**
 
-The downstream task continuously receives `Event` objects from `run_live()` and sends them to the WebSocket client. This streams the agent's responses, tool executions, transcriptions, and other events to the user in real-time.
-
+downstream 작업은 `run_live()`에서 지속적으로 `Event` 객체를 받아 WebSocket 클라이언트로 보냅니다.
+이를 통해 agent의 응답, 도구 실행, 전사 및 기타 이벤트를 사용자에게 실시간으로 스트리밍합니다.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L178-L190" target="_blank">main.py:178-190</a>'
 async def downstream_task() -> None:
     """Receives Events from run_live() and sends to WebSocket."""
@@ -825,10 +860,10 @@ async def downstream_task() -> None:
         )
 ```
 
-**Concurrent Execution with Cleanup**
+**정리와 함께 동시 실행**
 
-Both tasks run concurrently using `asyncio.gather()`, enabling true Bidi-streaming. The `try/finally` block ensures `LiveRequestQueue.close()` is called even if exceptions occur, minimizing the session resource usage.
-
+두 작업은 `asyncio.gather()`를 사용하여 동시에 실행되어 진정한 Bidi-streaming을 가능하게 합니다.
+`try/finally` 블록은 예외가 발생하더라도 `LiveRequestQueue.close()`가 호출되도록 보장하여 세션 리소스 사용을 최소화합니다.
 ```python title='Demo implementation: <a href="https://github.com/google/adk-samples/blob/main/python/agents/bidi-demo/app/main.py#L195-L213" target="_blank">main.py:195-213</a>'
 try:
     await asyncio.gather(
@@ -840,73 +875,84 @@ finally:
     live_request_queue.close()  # Always cleanup
 ```
 
-This pattern—concurrent upstream/downstream tasks with guaranteed cleanup—is the foundation of production-ready streaming applications. The lifecycle pattern (initialize once, stream many times) enables efficient resource usage and clean separation of concerns, with application components remaining stateless and reusable while session-specific state is isolated in `LiveRequestQueue`, `RunConfig`, and session records.
+이 패턴—정리 보장과 함께 동시 upstream/downstream 작업—은 프로덕션 준비 스트리밍 애플리케이션의 기초입니다.
+라이프사이클 패턴(한 번 초기화, 여러 번 스트리밍)은 효율적인 리소스 사용과 명확한 관심사 분리를 가능하게 하며, 애플리케이션 컴포넌트는 상태가 없고 재사용 가능한 상태로 유지되면서 세션별 상태는 `LiveRequestQueue`, `RunConfig` 및 세션 기록에 격리됩니다.
+#### 프로덕션 고려사항
 
-#### Production Considerations
+이 예제는 핵심 패턴을 보여줍니다.
+프로덕션 애플리케이션의 경우 다음을 고려하세요:
 
-This example shows the core pattern. For production applications, consider:
-
-- **Error handling (ADK)**: Add proper error handling for ADK streaming events. For details on error event handling, see [Part 3: Error Events](part3.md#error-events).
-    - Handle task cancellation gracefully by catching `asyncio.CancelledError` during shutdown
-    - Check exceptions from `asyncio.gather()` with `return_exceptions=True` - exceptions don't propagate automatically
-- **Error handling (Web)**: Handle web application-specific errors in upstream/downstream tasks. For example, with FastAPI you would need to:
-    - Catch `WebSocketDisconnect` (client disconnected), `ConnectionClosedError` (connection lost), and `RuntimeError` (sending to closed connection)
-    - Validate WebSocket connection state before sending with `websocket.client_state` to prevent errors when the connection is closed
+- **Error handling (ADK)**: Add proper error handling for ADK streaming events.
+For details on error event handling, see [Part 3: Error Events](part3.md#error-events).
+- Handle task cancellation gracefully by catching `asyncio.CancelledError` during shutdown
+  - Check exceptions from `asyncio.gather()` with `return_exceptions=True` - exceptions don't propagate automatically
+- **Error handling (Web)**: Handle web application-specific errors in upstream/downstream tasks.
+For example, with FastAPI you would need to:
+  - Catch `WebSocketDisconnect` (client disconnected), `ConnectionClosedError` (connection lost), and `RuntimeError` (sending to closed connection)
+  - Validate WebSocket connection state before sending with `websocket.client_state` to prevent errors when the connection is closed
 - **Authentication and authorization**: Implement authentication and authorization for your endpoints
-- **Rate limiting and quotas**: Add rate limiting and timeout controls. For guidance on concurrent sessions and quota management, see [Part 4: Concurrent Live API Sessions and Quota Management](part4.md#concurrent-live-api-sessions-and-quota-management).
+- **Rate limiting and quotas**: Add rate limiting and timeout controls.
+For guidance on concurrent sessions and quota management, see [Part 4: Concurrent Live API Sessions and Quota Management](part4.md#concurrent-live-api-sessions-and-quota-management).
 - **Structured logging**: Use structured logging for debugging.
-- **Persistent session services**: Consider using persistent session services (`DatabaseSessionService` or `VertexAiSessionService`). See the [ADK Session Services documentation](https://google.github.io/adk-docs/sessions/) for more details.
+- **Persistent session services**: Consider using persistent session services (`DatabaseSessionService` or `VertexAiSessionService`).
+See the [ADK Session Services documentation](https://google.github.io/adk-docs/sessions/) for more details.
+## 1.6 학습 내용
 
-## 1.6 What We Will Learn
+이 가이드는 스트리밍 애플리케이션의 자연스러운 흐름을 따라 ADK의 Bidi-streaming 아키텍처를 단계별로 안내합니다: 메시지가 사용자에서 agent로 upstream으로 이동하는 방법, 이벤트가 agent에서 사용자로 downstream으로 흐르는 방법, 세션 동작을 구성하는 방법, multimodal 기능을 구현하는 방법.
+각 파트는 즉시 적용할 수 있는 실용적인 패턴과 함께 스트리밍 아키텍처의 특정 컴포넌트에 중점을 둡니다:
 
-This guide takes you through ADK's Bidi-streaming architecture step by step, following the natural flow of streaming applications: how messages travel upstream from users to agents, how events flow downstream from agents to users, how to configure session behaviors, and how to implement multimodal features. Each part focuses on a specific component of the streaming architecture with practical patterns you can apply immediately:
+- **[Part 2: Sending messages with LiveRequestQueue](part2.md)** - ADK의 `LiveRequestQueue`가 text, audio, 제어 메시지를 처리하기 위한 통합 인터페이스를 제공하는 방법을 학습합니다.
+`LiveRequest` 메시지 모델, 다양한 유형의 콘텐츠를 보내는 방법, 사용자 activity 신호 관리, 단일 우아한 API를 통한 우아한 세션 종료 처리 방법을 이해하게 됩니다.
+- **[Part 3: Event handling with run_live()](part3.md)** - ADK의 스트리밍 아키텍처에서 이벤트 처리를 마스터합니다.
+다양한 이벤트 유형(text, audio, transcriptions, tool calls)을 처리하는 방법, 중단 및 턴 완료 신호로 대화 흐름을 관리하는 방법, 네트워크 전송을 위한 이벤트 직렬화, ADK의 자동 도구 실행 활용 방법을 학습합니다.
+이벤트 처리를 이해하는 것은 반응형 스트리밍 애플리케이션을 구축하는 데 필수적입니다.
+- **[Part 4: Understanding RunConfig](part4.md)** - multimodal 상호작용, 지능형 proactivity, session resumption, 비용 제어를 포함한 정교한 스트리밍 동작을 구성합니다.
+다양한 모델에서 사용할 수 있는 기능과 RunConfig를 통해 스트리밍 세션을 선언적으로 제어하는 방법을 학습합니다.
+- **[Part 5: How to Use Audio, Image and Video](part5.md)** - ADK의 multimodal 기능으로 음성 및 비디오 기능을 구현합니다.
+audio 사양, 스트리밍 아키텍처, voice activity detection, audio transcription, 자연스러운 음성 지원 AI 경험을 구축하기 위한 모범 사례를 이해합니다.
+### 사전 요구사항 및 학습 자료
 
-- **[Part 2: Sending messages with LiveRequestQueue](part2.md)** - Learn how ADK's `LiveRequestQueue` provides a unified interface for handling text, audio, and control messages. You'll understand the `LiveRequest` message model, how to send different types of content, manage user activity signals, and handle graceful session termination through a single, elegant API.
-
-- **[Part 3: Event handling with run_live()](part3.md)** - Master event handling in ADK's streaming architecture. Learn how to process different event types (text, audio, transcriptions, tool calls), manage conversation flow with interruption and turn completion signals, serialize events for network transport, and leverage ADK's automatic tool execution. Understanding event handling is essential for building responsive streaming applications.
-
-- **[Part 4: Understanding RunConfig](part4.md)** - Configure sophisticated streaming behaviors including multimodal interactions, intelligent proactivity, session resumption, and cost controls. Learn which features are available on different models and how to declaratively control your streaming sessions through RunConfig.
-
-- **[Part 5: How to Use Audio, Image and Video](part5.md)** - Implement voice and video features with ADK's multimodal capabilities. Understand audio specifications, streaming architectures, voice activity detection, audio transcription, and best practices for building natural voice-enabled AI experiences.
-
-### Prerequisites and Learning Resources
-
-For building an ADK Bidi-streaming application in production, we recommend having basic knowledge of the following technologies:
+프로덕션에서 ADK Bidi-streaming 애플리케이션을 구축하려면 다음 기술에 대한 기본 지식이 있는 것이 좋습니다:
 
 **[ADK (Agent Development Kit)](https://google.github.io/adk-docs/)**
 
-Google's production-ready framework for building AI agents with streaming capabilities. ADK provides high-level abstractions for session management, tool orchestration, and state persistence, eliminating the need to implement low-level streaming infrastructure from scratch.
+스트리밍 기능이 있는 AI agent를 구축하기 위한 Google의 프로덕션 준비 프레임워크.
+ADK는 세션 관리, 도구 오케스트레이션 및 상태 지속을 위한 고수준 추상화를 제공하여 처음부터 저수준 스트리밍 인프라를 구현할 필요를 없앱니다.
+**Live API ([Gemini Live API](https://ai.google.dev/gemini-api/docs/live) 및 [Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api))**
 
-**Live API ([Gemini Live API](https://ai.google.dev/gemini-api/docs/live) and [Vertex AI Live API](https://cloud.google.com/vertex-ai/generative-ai/docs/live-api))**
-
-Google's real-time conversational AI technology that enables low-latency bidirectional streaming with Gemini models. The Live API provides the underlying WebSocket-based protocol that powers ADK's streaming capabilities, handling multimodal input/output and natural conversation flow.
-
+Gemini 모델과의 저지연 양방향 스트리밍을 가능하게 하는 Google의 실시간 대화형 AI 기술.
+Live API는 ADK의 스트리밍 기능을 구동하는 기본 WebSocket 기반 프로토콜을 제공하며, multimodal 입력/출력 및 자연스러운 대화 흐름을 처리합니다.
 **[Python Async Programming](https://docs.python.org/3/library/asyncio.html)**
 
-Python's built-in support for asynchronous programming using `async`/`await` syntax and the `asyncio` library. ADK streaming is built on async generators and coroutines, requiring familiarity with concepts like async functions, awaiting tasks, and concurrent execution with `asyncio.gather()`.
-
+`async`/`await` 구문 및 `asyncio` 라이브러리를 사용한 비동기 프로그래밍에 대한 Python의 내장 지원.
+ADK 스트리밍은 async generator 및 coroutine을 기반으로 구축되어 async 함수, 작업 대기, `asyncio.gather()`를 사용한 동시 실행과 같은 개념에 대한 친숙함이 필요합니다.
 **[Pydantic](https://docs.pydantic.dev/)**
 
-A Python library for data validation and settings management using Python type annotations. ADK uses Pydantic models extensively for structured data (like `Event`, `RunConfig`, and `Content`), providing type safety, automatic validation, and JSON serialization via `.model_dump_json()`.
-
+Python 타입 주석을 사용한 데이터 검증 및 설정 관리를 위한 Python 라이브러리.
+ADK는 구조화된 데이터(`Event`, `RunConfig`, `Content` 등)에 대해 Pydantic 모델을 광범위하게 사용하여 타입 안전성, 자동 검증 및 `.model_dump_json()`을 통한 JSON 직렬화를 제공합니다.
 **[FastAPI](https://fastapi.tiangolo.com/)**
 
-A modern, high-performance Python web framework for building APIs with automatic OpenAPI documentation. FastAPI's native support for WebSockets and async request handling makes it ideal for building ADK streaming endpoints. FastAPI is included in the `adk-python` package and used by ADK's `adk web` tool for rapid prototyping. Alternative frameworks with WebSocket support (like Flask-SocketIO or Starlette) can also be used.
-
+자동 OpenAPI 문서화가 있는 API 구축을 위한 현대적이고 고성능 Python 웹 프레임워크.
+FastAPI의 WebSocket 및 async 요청 처리에 대한 네이티브 지원은 ADK 스트리밍 엔드포인트를 구축하는 데 이상적입니다.
+FastAPI는 `adk-python` 패키지에 포함되어 있으며 빠른 프로토타이핑을 위해 ADK의 `adk web` 도구에서 사용됩니다.
+WebSocket 지원이 있는 대체 프레임워크(Flask-SocketIO 또는 Starlette 등)도 사용할 수 있습니다.
 **[WebSockets](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)**
 
-A protocol providing full-duplex (two-way) communication channels over a single TCP connection. WebSockets enable real-time bidirectional data flow between clients and servers, making them the standard transport for streaming applications. Unlike HTTP request-response, WebSocket connections persist, allowing both parties to send messages at any time.
-
+단일 TCP 연결을 통한 전이중(양방향) 통신 채널을 제공하는 프로토콜.
+WebSocket은 클라이언트와 서버 간의 실시간 양방향 데이터 흐름을 가능하게 하여 스트리밍 애플리케이션의 표준 전송이 됩니다.
+HTTP request-response와 달리 WebSocket 연결은 지속되어 양쪽이 언제든지 메시지를 보낼 수 있습니다.
 **[SSE (Server-Sent Events)](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events)**
 
-A standard for servers to push data to web clients over HTTP. Unlike WebSockets, SSE is unidirectional (server-to-client only), making it simpler but less flexible. SSE is useful for streaming agent responses when you don't need client-to-server streaming, such as when user input comes through separate HTTP POST requests.
+서버가 HTTP를 통해 웹 클라이언트에 데이터를 푸시하기 위한 표준.
+WebSocket과 달리 SSE는 단방향(서버-클라이언트만)이므로 더 간단하지만 덜 유연합니다.
+SSE는 클라이언트-서버 스트리밍이 필요하지 않을 때(예: 사용자 입력이 별도의 HTTP POST 요청을 통해 오는 경우) agent 응답을 스트리밍하는 데 유용합니다.
+이 가이드는 ADK 특정 개념을 철저히 다루지만, 이러한 기본 기술에 대한 친숙함은 더 강력한 프로덕션 애플리케이션을 구축하는 데 도움이 됩니다.
+## 요약
 
-While this guide covers ADK-specific concepts thoroughly, familiarity with these underlying technologies will help you build more robust production applications.
-
-## Summary
-
-In this introduction, you learned how ADK transforms complex real-time streaming infrastructure into a developer-friendly framework. We covered the fundamentals of Live API's bidirectional streaming capabilities, examined how ADK simplifies the streaming complexity through abstractions like `LiveRequestQueue`, `Runner`, and `run_live()`, and explored the complete application lifecycle from initialization through session termination. You now understand how ADK handles the heavy lifting—LLM-side streaming connection management, state persistence, platform differences, and event coordination—so you can focus on building intelligent agent experiences. With this foundation in place, you're ready to dive into the specifics of sending messages, handling events, configuring sessions, and implementing multimodal features in the following parts.
-
+이 소개에서 ADK가 복잡한 실시간 스트리밍 인프라를 개발자 친화적인 프레임워크로 변환하는 방법을 배웠습니다.
+Live API의 양방향 스트리밍 기능의 기초를 다루었고, ADK가 `LiveRequestQueue`, `Runner`, `run_live()`와 같은 추상화를 통해 스트리밍 복잡성을 어떻게 단순화하는지 검토했으며, 초기화부터 세션 종료까지의 완전한 애플리케이션 라이프사이클을 탐구했습니다.
+이제 ADK가 무거운 작업—LLM 측 스트리밍 연결 관리, 상태 지속, 플랫폼 차이, 이벤트 조정—을 어떻게 처리하는지 이해했으므로 지능형 agent 경험을 구축하는 데 집중할 수 있습니다.
+이 기초가 마련되었으므로 다음 파트에서 메시지 전송, 이벤트 처리, 세션 구성, multimodal 기능 구현의 세부 사항을 살펴볼 준비가 되었습니다.
 ---
 
 [Next: Part 2 - Sending Messages with LiveRequestQueue](part2.md) →
